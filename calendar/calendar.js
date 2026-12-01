@@ -13,8 +13,26 @@
     inspection: '#64748b'
   };
 
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+  const DAY_NAMES_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
   let selectedDate = store.todayISO(0);
   let calYear, calMonth;
+  let viewMode = 'month';
+
+  function parseISO(iso) {
+    const p = iso.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2]);
+  }
+
+  function toISO(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
 
   function initMonth(dateStr) {
     const parts = dateStr.split('-').map(Number);
@@ -37,11 +55,22 @@
       }).join('');
   }
 
-  function renderCalendar() {
-    const data = store.load();
-    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'];
-    document.getElementById('cal-month-label').textContent = `${monthNames[calMonth]} ${calYear}`;
+  function groupByDate(data) {
+    const eventsByDate = {};
+    (data.calendarEvents || []).forEach(function (ev) {
+      if (!eventsByDate[ev.date]) eventsByDate[ev.date] = [];
+      eventsByDate[ev.date].push(ev);
+    });
+    const todosByDate = {};
+    (data.todos || []).forEach(function (t) {
+      if (!todosByDate[t.date]) todosByDate[t.date] = [];
+      todosByDate[t.date].push(t);
+    });
+    return { eventsByDate, todosByDate };
+  }
+
+  function renderMonthView(data, grouped) {
+    document.getElementById('cal-month-label').textContent = `${MONTH_NAMES[calMonth]} ${calYear}`;
 
     const firstDay = new Date(calYear, calMonth, 1);
     const startWeekday = firstDay.getDay();
@@ -49,47 +78,150 @@
     const prevDays = new Date(calYear, calMonth, 0).getDate();
     const today = store.todayISO(0);
 
-    const byDate = {};
-    data.calendarEvents.forEach(function (ev) {
-      if (!byDate[ev.date]) byDate[ev.date] = [];
-      byDate[ev.date].push(ev);
-    });
-
-    const dows = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-      .map(function (d) { return `<div class="cal-dow">${d}</div>`; }).join('');
+    const dows = DAY_NAMES_FULL.map(function (d) {
+      return `<div class="cal-dow">${d}</div>`;
+    }).join('');
 
     const cells = [];
     for (let i = startWeekday - 1; i >= 0; i--) {
-      cells.push(`<div class="cal-day muted" style="min-height:84px;"><span class="cal-day-num">${prevDays - i}</span></div>`);
+      const prevDate = new Date(calYear, calMonth - 1, prevDays - i);
+      const iso = toISO(prevDate);
+      cells.push(`
+        <div class="cal-day cal-day-full muted" data-date="${iso}">
+          <div class="cal-day-top"><span class="cal-day-num">${prevDays - i}</span></div>
+        </div>
+      `);
     }
 
     for (let day = 1; day <= daysInMonth; day++) {
       const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const evs = byDate[iso] || [];
-      const cls = ['cal-day'];
+      const evs = grouped.eventsByDate[iso] || [];
+      const todos = grouped.todosByDate[iso] || [];
+      const openTodos = todos.filter(function (t) { return !t.done; }).length;
+      const cls = ['cal-day', 'cal-day-full'];
       if (iso === today) cls.push('today');
       if (iso === selectedDate) cls.push('selected');
 
-      const badges = evs.slice(0, 3).map(function (ev) {
+      const chips = evs.slice(0, 3).map(function (ev) {
         const color = EVENT_COLORS[ev.type] || '#64748b';
-        return `<div style="font-size:0.68rem; line-height:1.2; padding:2px 4px; border-radius:4px; background:${color}18; color:${color}; border-left:2px solid ${color}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; ${ev.status === 'completed' ? 'text-decoration:line-through; opacity:0.6;' : ''}">${esc(ev.title)}</div>`;
+        const strike = ev.status === 'completed' ? 'text-decoration:line-through; opacity:0.6;' : '';
+        return `<div class="cal-chip" style="background:${color}18; color:${color}; border-left:3px solid ${color}; ${strike}" title="${esc(ev.title)}">${esc(ev.title)}</div>`;
       }).join('');
-      const extra = evs.length > 3 ? `<div class="small muted" style="font-size:0.65rem;">+${evs.length - 3} more</div>` : '';
+
+      const todoChip = openTodos > 0
+        ? `<div class="cal-chip" style="background:#ede9fe; color:#6d28d9; border-left:3px solid #7c3aed;">✓ ${openTodos} to-do${openTodos > 1 ? 's' : ''}</div>`
+        : '';
+
+      const extra = evs.length > 3
+        ? `<div class="small muted" style="font-size:0.68rem;">+${evs.length - 3} more event(s)</div>`
+        : '';
 
       cells.push(`
-        <div class="${cls.join(' ')}" data-date="${iso}" style="min-height:84px; justify-content:flex-start; gap:0.25rem;">
-          <span class="cal-day-num">${day}</span>
-          ${badges}${extra}
+        <div class="${cls.join(' ')}" data-date="${iso}">
+          <div class="cal-day-top">
+            <span class="cal-day-num">${day}</span>
+            ${iso === today ? '<span class="cal-today-pill">Today</span>' : ''}
+          </div>
+          ${chips}${todoChip}${extra}
         </div>
       `);
     }
 
     const trailing = (7 - ((startWeekday + daysInMonth) % 7)) % 7;
     for (let t = 1; t <= trailing; t++) {
-      cells.push(`<div class="cal-day muted" style="min-height:84px;"><span class="cal-day-num">${t}</span></div>`);
+      const nextDate = new Date(calYear, calMonth + 1, t);
+      const iso = toISO(nextDate);
+      cells.push(`
+        <div class="cal-day cal-day-full muted" data-date="${iso}">
+          <div class="cal-day-top"><span class="cal-day-num">${t}</span></div>
+        </div>
+      `);
     }
 
-    document.getElementById('cal-grid').innerHTML = dows + cells.join('');
+    document.getElementById('cal-grid').innerHTML = `<div class="cal-grid">${dows}${cells.join('')}</div>`;
+  }
+
+  function renderWeekView(data, grouped) {
+    const sel = parseISO(selectedDate);
+    const startOfWeek = new Date(sel);
+    startOfWeek.setDate(sel.getDate() - sel.getDay());
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 6);
+
+    document.getElementById('cal-month-label').textContent =
+      `Week of ${MONTH_NAMES[startOfWeek.getMonth()].slice(0, 3)} ${startOfWeek.getDate()} – ${MONTH_NAMES[endOfWeek.getMonth()].slice(0, 3)} ${endOfWeek.getDate()}, ${endOfWeek.getFullYear()}`;
+
+    const today = store.todayISO(0);
+    const cols = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(startOfWeek);
+      d.setDate(startOfWeek.getDate() + i);
+      const iso = toISO(d);
+      const evs = grouped.eventsByDate[iso] || [];
+      const todos = grouped.todosByDate[iso] || [];
+
+      const cls = ['cal-week-col'];
+      if (iso === today) cls.push('today');
+      if (iso === selectedDate) cls.push('selected');
+
+      const evHtml = evs.map(function (ev) {
+        const color = EVENT_COLORS[ev.type] || '#64748b';
+        return `<div class="cal-chip" style="white-space:normal; background:${color}18; color:${color}; border-left:3px solid ${color}; ${ev.status === 'completed' ? 'text-decoration:line-through; opacity:0.6;' : ''}">${esc(ev.title)}</div>`;
+      }).join('');
+
+      const todoHtml = todos.map(function (t) {
+        return `<div class="cal-chip" style="white-space:normal; background:#ede9fe; color:#6d28d9; border-left:3px solid #7c3aed; ${t.done ? 'text-decoration:line-through; opacity:0.55;' : ''}">☑ ${esc(t.title)}</div>`;
+      }).join('');
+
+      cols.push(`
+        <div class="${cls.join(' ')}" data-date="${iso}">
+          <div class="cal-day-top" style="border-bottom:1px solid var(--border); padding-bottom:0.35rem;">
+            <strong>${DAY_NAMES_SHORT[d.getDay()]} ${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getDate()}</strong>
+            ${iso === today ? '<span class="cal-today-pill">Today</span>' : ''}
+          </div>
+          ${evHtml}${todoHtml}
+          ${!evs.length && !todos.length ? '<div class="small muted" style="margin-top:0.35rem;">Open day</div>' : ''}
+        </div>
+      `);
+    }
+
+    document.getElementById('cal-grid').innerHTML = `<div class="cal-grid cal-week-grid">${cols.join('')}</div>`;
+  }
+
+  function renderDayView(data, grouped) {
+    const d = parseISO(selectedDate);
+    document.getElementById('cal-month-label').textContent =
+      `${DAY_NAMES_FULL[d.getDay()]}, ${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+
+    const evs = grouped.eventsByDate[selectedDate] || [];
+    const todos = grouped.todosByDate[selectedDate] || [];
+    const propMap = {};
+    data.properties.forEach(function (p) { propMap[p.id] = p.name; });
+
+    document.getElementById('cal-grid').innerHTML = `
+      <div class="grid grid-2">
+        <div class="stack">
+          <h3 class="card-title">Scheduled Jobs (${evs.length})</h3>
+          ${evs.length ? evs.map(function (ev) { return renderEventCard(ev, propMap); }).join('') : '<div class="empty-state">No scheduled jobs for this day.</div>'}
+        </div>
+        <div class="stack">
+          <h3 class="card-title">Daily To-Dos (${todos.length})</h3>
+          ${todos.length ? todos.map(function (t) {
+            return `<div class="todo-item ${t.done ? 'done' : ''}"><div class="todo-body"><div class="todo-title">${t.done ? '✓ ' : '○ '}${esc(t.title)}</div><div class="todo-meta"><span>Assigned: <strong>${esc(t.assignedTo || 'Anyone')}</strong></span></div></div></div>`;
+          }).join('') : '<div class="empty-state">No daily to-do tasks on this day.</div>'}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCalendar() {
+    const data = store.load();
+    const grouped = groupByDate(data);
+
+    if (viewMode === 'month') renderMonthView(data, grouped);
+    else if (viewMode === 'week') renderWeekView(data, grouped);
+    else renderDayView(data, grouped);
+
     renderLists();
   }
 
@@ -124,11 +256,21 @@
     const propMap = {};
     data.properties.forEach(function (p) { propMap[p.id] = p.name; });
 
-    document.getElementById('day-panel-title').textContent = `Events for ${selectedDate}`;
+    const selObj = parseISO(selectedDate);
+    document.getElementById('day-panel-title').textContent =
+      `${DAY_NAMES_FULL[selObj.getDay()]}, ${MONTH_NAMES[selObj.getMonth()]} ${selObj.getDate()}, ${selObj.getFullYear()}`;
+
     const dayEvs = data.calendarEvents.filter(function (e) { return e.date === selectedDate; });
     document.getElementById('day-events-list').innerHTML = dayEvs.length
       ? dayEvs.map(function (ev) { return renderEventCard(ev, propMap); }).join('')
       : `<div class="empty-state">No events scheduled on ${esc(selectedDate)}.</div>`;
+
+    const dayTodos = (data.todos || []).filter(function (t) { return t.date === selectedDate; });
+    document.getElementById('day-todos-list').innerHTML = dayTodos.length
+      ? dayTodos.map(function (t) {
+        return `<div class="todo-item ${t.done ? 'done' : ''}"><div class="todo-body"><div class="todo-title">${t.done ? '✓ ' : '○ '}${esc(t.title)}</div><div class="todo-meta"><span>Assigned: <strong>${esc(t.assignedTo || 'Anyone')}</strong></span></div></div></div>`;
+      }).join('')
+      : `<div class="small muted">No daily to-do tasks for ${esc(selectedDate)}.</div>`;
 
     const today = store.todayISO(0);
     const upcoming = data.calendarEvents
@@ -187,6 +329,21 @@
     }
   }
 
+  function stepNavigation(direction) {
+    if (viewMode === 'month') {
+      calMonth += direction;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+    } else {
+      const d = parseISO(selectedDate);
+      d.setDate(d.getDate() + (viewMode === 'week' ? 7 * direction : direction));
+      selectedDate = toISO(d);
+      document.getElementById('ev-date').value = selectedDate;
+      initMonth(selectedDate);
+    }
+    renderCalendar();
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     layout.init('calendar');
     populateDropdowns();
@@ -194,16 +351,18 @@
     document.getElementById('ev-date').value = selectedDate;
     renderCalendar();
 
-    document.getElementById('cal-prev').addEventListener('click', function () {
-      calMonth--;
-      if (calMonth < 0) { calMonth = 11; calYear--; }
+    document.getElementById('cal-view-tabs').addEventListener('click', function (e) {
+      const btn = e.target.closest('button[data-view]');
+      if (!btn) return;
+      viewMode = btn.dataset.view;
+      document.querySelectorAll('#cal-view-tabs button').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+      });
       renderCalendar();
     });
-    document.getElementById('cal-next').addEventListener('click', function () {
-      calMonth++;
-      if (calMonth > 11) { calMonth = 0; calYear++; }
-      renderCalendar();
-    });
+
+    document.getElementById('cal-prev').addEventListener('click', function () { stepNavigation(-1); });
+    document.getElementById('cal-next').addEventListener('click', function () { stepNavigation(1); });
     document.getElementById('cal-today').addEventListener('click', function () {
       selectedDate = store.todayISO(0);
       document.getElementById('ev-date').value = selectedDate;
@@ -212,9 +371,14 @@
     });
 
     document.getElementById('cal-grid').addEventListener('click', function (e) {
-      const cell = e.target.closest('.cal-day[data-date]');
+      if (e.target.closest('.ev-toggle-btn, .ev-log-btn, .ev-del-btn')) {
+        handleListAction(e);
+        return;
+      }
+      const cell = e.target.closest('[data-date]');
       if (!cell) return;
       selectedDate = cell.dataset.date;
+      initMonth(selectedDate);
       document.getElementById('ev-date').value = selectedDate;
       renderCalendar();
     });

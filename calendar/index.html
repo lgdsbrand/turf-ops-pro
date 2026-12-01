@@ -10,87 +10,53 @@
   <main class="page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">📅 Turf Schedule &amp; Calendar</h1>
-        <p class="page-subtitle">Schedule seeding, fertilizing, mowing, and aeration jobs — synced directly with the Home page calendar.</p>
+        <h1 class="page-title">📅 Full Turf Schedule &amp; Calendar</h1>
+        <p class="page-subtitle">View every day across Month, Week, or Day views — synced with your Home page To-Dos and Calendar.</p>
       </div>
       <div class="row">
+        <div class="segmented" id="cal-view-tabs">
+          <button type="button" data-view="month" class="active">Month</button>
+          <button type="button" data-view="week">Week</button>
+          <button type="button" data-view="day">Day</button>
+        </div>
         <a class="btn btn-soft" href="../home/index.html">🏠 Home Dashboard</a>
       </div>
     </div>
 
-    <section class="grid grid-sidebar">
-      <!-- Left: Large Month Calendar -->
-      <div class="card">
-        <div class="cal-header">
+    <!-- Full-Width Calendar -->
+    <section class="card" style="margin-bottom:1.25rem;">
+      <div class="cal-header">
+        <div class="row">
           <button type="button" class="btn btn-sm" id="cal-prev">← Prev</button>
-          <strong id="cal-month-label" style="font-size:1.1rem;"></strong>
-          <div class="row">
-            <button type="button" class="btn btn-sm" id="cal-today">Today</button>
-            <button type="button" class="btn btn-sm" id="cal-next">Next →</button>
-          </div>
+          <button type="button" class="btn btn-sm" id="cal-today">Today</button>
+          <button type="button" class="btn btn-sm" id="cal-next">Next →</button>
         </div>
-
-        <div class="cal-grid" id="cal-grid"></div>
-
-        <div style="margin-top:0.85rem;" class="row small muted">
+        <strong id="cal-month-label" style="font-size:1.25rem;"></strong>
+        <div class="row small muted">
           <span><span class="cal-dot" style="background:#16a34a;"></span> Seeding</span>
           <span><span class="cal-dot" style="background:#0284c7;"></span> Fertilizing</span>
           <span><span class="cal-dot" style="background:#d97706;"></span> Mowing</span>
           <span><span class="cal-dot" style="background:#0d9488;"></span> Aeration</span>
           <span><span class="cal-dot" style="background:#64748b;"></span> Inspection</span>
+          <span><span class="cal-dot" style="background:#7c3aed;"></span> To-Dos</span>
         </div>
       </div>
 
-      <!-- Right: Schedule Form & Selected Day / Upcoming -->
+      <div id="cal-grid"></div>
+    </section>
+
+    <!-- Bottom 2-Column Details & Scheduling -->
+    <section class="grid grid-2">
       <div class="stack">
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">➕ Schedule New Event</h2>
-          </div>
-          <form id="cal-event-form" class="stack">
-            <div class="form-grid">
-              <div class="field">
-                <label for="ev-date">Date</label>
-                <input type="date" id="ev-date" class="input" required />
-              </div>
-              <div class="field">
-                <label for="ev-type">Job Type</label>
-                <select id="ev-type" class="input">
-                  <option value="fertilizing">Fertilizing</option>
-                  <option value="seeding">Seeding</option>
-                  <option value="mowing">Mowing</option>
-                  <option value="aeration">Aeration</option>
-                  <option value="inspection">Inspection / Other</option>
-                </select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="ev-title">Event Title *</label>
-              <input type="text" id="ev-title" class="input" placeholder="e.g., Fall Overseed &amp; Starter Fert" required />
-            </div>
-            <div class="form-grid">
-              <div class="field">
-                <label for="ev-property">Property</label>
-                <select id="ev-property" class="input"></select>
-              </div>
-              <div class="field">
-                <label for="ev-crew">Assigned Crew</label>
-                <select id="ev-crew" class="input"></select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="ev-notes">Notes / Target Rate</label>
-              <input type="text" id="ev-notes" class="input" placeholder="e.g., 24-0-11 @ 3.1 lbs/1,000 sq ft" />
-            </div>
-            <button type="submit" class="btn btn-primary">Add to Calendar</button>
-          </form>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title" id="day-panel-title">Events on Selected Date</h2>
+            <h2 class="card-title" id="day-panel-title">Schedule for Selected Day</h2>
           </div>
           <div id="day-events-list" class="stack"></div>
+          <div style="margin-top:0.9rem; padding-top:0.85rem; border-top:1px solid var(--border);">
+            <h3 class="small" style="margin:0 0 0.5rem; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.04em;">Daily To-Dos on This Day</h3>
+            <div id="day-todos-list" class="stack"></div>
+          </div>
         </div>
 
         <div class="card">
@@ -99,6 +65,49 @@
           </div>
           <div id="upcoming-events-list" class="stack"></div>
         </div>
+      </div>
+
+      <div class="card" style="align-self:start;">
+        <div class="card-header">
+          <h2 class="card-title">➕ Schedule New Event</h2>
+        </div>
+        <form id="cal-event-form" class="stack">
+          <div class="form-grid">
+            <div class="field">
+              <label for="ev-date">Date</label>
+              <input type="date" id="ev-date" class="input" required />
+            </div>
+            <div class="field">
+              <label for="ev-type">Job Type</label>
+              <select id="ev-type" class="input">
+                <option value="fertilizing">Fertilizing</option>
+                <option value="seeding">Seeding</option>
+                <option value="mowing">Mowing</option>
+                <option value="aeration">Aeration</option>
+                <option value="inspection">Inspection / Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ev-title">Event Title *</label>
+            <input type="text" id="ev-title" class="input" placeholder="e.g., Fall Overseed &amp; Starter Fert" required />
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="ev-property">Property</label>
+              <select id="ev-property" class="input"></select>
+            </div>
+            <div class="field">
+              <label for="ev-crew">Assigned Crew</label>
+              <select id="ev-crew" class="input"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ev-notes">Notes / Target Rate</label>
+            <input type="text" id="ev-notes" class="input" placeholder="e.g., 24-0-11 @ 3.1 lbs/1,000 sq ft" />
+          </div>
+          <button type="submit" class="btn btn-primary">Add to Calendar</button>
+        </form>
       </div>
     </section>
   </main>

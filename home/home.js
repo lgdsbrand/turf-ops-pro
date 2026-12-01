@@ -201,7 +201,10 @@
 
       cells.push(`
         <div class="${cls.join(' ')}" data-date="${iso}">
-          <span class="cal-day-num">${day}</span>
+          <div class="cal-day-top">
+            <span class="cal-day-num">${day}</span>
+            ${iso === today ? '<span class="cal-today-pill">Today</span>' : ''}
+          </div>
           <div class="cal-dots">${dots.join('')}</div>
         </div>
       `);
@@ -220,8 +223,11 @@
   function renderSelectedDayEvents() {
     const data = store.load();
     const today = store.todayISO(0);
-    const label = selectedDate === today ? `Today (${selectedDate})` : selectedDate;
-    document.getElementById('selected-day-title').textContent = `Schedule for ${label}`;
+    const dParts = selectedDate.split('-').map(Number);
+    const dObj = new Date(dParts[0], dParts[1] - 1, dParts[2]);
+    const dayLabel = dObj.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    document.getElementById('selected-day-title').textContent =
+      selectedDate === today ? `Schedule for Today — ${dayLabel}` : `Schedule for ${dayLabel}`;
 
     const propMap = {};
     data.properties.forEach(function (p) { propMap[p.id] = p.name; });
