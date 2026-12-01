@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Daily Operations &amp; Schedule</h1>
+        <p class="page-subtitle">Update daily crew tasks, log shift notes, and view the turf calendar.</p>
+      </div>
+      <div class="row">
+        <a class="btn btn-soft" href="../seeding/index.html">🌱 Seed Calc</a>
+        <a class="btn btn-soft" href="../fertilizing/index.html">🧪 Fert Calc</a>
+        <a class="btn btn-primary" href="../measurements/index.html">📐 Measure Turf</a>
+      </div>
+    </div>
+
+    <section class="grid grid-4" id="home-kpis" style="margin-bottom:1.25rem;"></section>
+
+    <section class="grid grid-sidebar">
+      <!-- Left: Daily To-Do List + Individual Updates -->
+      <div class="stack">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">✅ Daily To-Do List</h2>
+            <div class="row">
+              <input type="date" id="todo-date" class="input" style="width:auto;" />
+              <button type="button" class="btn btn-sm" id="todo-today-btn">Today</button>
+              <button type="button" class="btn btn-sm btn-soft" id="todo-carryover-btn" title="Copy unfinished tasks from yesterday to selected date">Carry Over Unfinished</button>
+            </div>
+          </div>
+
+          <form id="todo-form" class="stack" style="margin-bottom:0.9rem; background:var(--surface-alt); padding:0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border);">
+            <div class="row">
+              <input type="text" id="todo-title" class="input" placeholder="Add a daily task (e.g., Aerate north slope, refill 24-0-11)..." required style="flex:1; min-width:200px;" />
+              <button type="submit" class="btn btn-primary">Add Task</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="todo-property">Property (Optional)</label>
+                <select id="todo-property" class="input"></select>
+              </div>
+              <div class="field">
+                <label for="todo-assignee">Assigned Individual</label>
+                <select id="todo-assignee" class="input"></select>
+              </div>
+              <div class="field">
+                <label for="todo-priority">Priority</label>
+                <select id="todo-priority" class="input">
+                  <option value="normal">Normal</option>
+                  <option value="high">High Priority</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+            </div>
+          </form>
+
+          <div class="row" style="justify-content:space-between; margin-bottom:0.75rem;">
+            <div class="segmented" id="todo-filters">
+              <button type="button" data-filter="all" class="active">All</button>
+              <button type="button" data-filter="open">Open</button>
+              <button type="button" data-filter="done">Done</button>
+              <button type="button" data-filter="mine">My Tasks</button>
+            </div>
+            <span class="small muted" id="todo-count-label"></span>
+          </div>
+
+          <div id="todo-list" class="stack"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">💬 Daily Crew Shift Updates</h2>
+            <span class="small muted" id="updates-date-label"></span>
+          </div>
+          <form id="update-form" class="row" style="margin-bottom:0.8rem;">
+            <input type="text" id="update-note" class="input" placeholder="Post a daily crew update (weather, spreader notes, gate access)..." required style="flex:1; min-width:200px;" />
+            <button type="submit" class="btn btn-primary">Post Update</button>
+          </form>
+          <div id="updates-list" class="stack"></div>
+        </div>
+      </div>
+
+      <!-- Right: Calendar on Home Page -->
+      <div class="stack">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">📅 Turf Calendar</h2>
+            <a href="../calendar/index.html" class="btn btn-sm">Full Calendar →</a>
+          </div>
+
+          <div class="cal-header">
+            <button type="button" class="btn btn-sm" id="cal-prev">← Prev</button>
+            <strong id="cal-month-label"></strong>
+            <div class="row">
+              <button type="button" class="btn btn-sm" id="cal-today">Today</button>
+              <button type="button" class="btn btn-sm" id="cal-next">Next →</button>
+            </div>
+          </div>
+
+          <div class="cal-grid" id="cal-grid"></div>
+
+          <div style="margin-top:0.75rem;" class="row small muted">
+            <span><span class="cal-dot" style="background:#16a34a;"></span> Seeding</span>
+            <span><span class="cal-dot" style="background:#0284c7;"></span> Fertilizing</span>
+            <span><span class="cal-dot" style="background:#d97706;"></span> Mowing / Other</span>
+            <span><span class="cal-dot" style="background:#7c3aed;"></span> Open To-Do</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title" id="selected-day-title">Events for Today</h2>
+            <button type="button" class="btn btn-sm btn-soft" id="toggle-quick-event">+ Quick Event</button>
+          </div>
+
+          <form id="quick-event-form" class="stack" style="display:none; margin-bottom:0.85rem; background:var(--surface-alt); padding:0.75rem; border-radius:var(--radius-sm); border:1px solid var(--border);">
+            <input type="text" id="qe-title" class="input" placeholder="Event title (e.g., Overseed North Field)" required />
+            <div class="form-grid">
+              <div class="field">
+                <label for="qe-type">Type</label>
+                <select id="qe-type" class="input">
+                  <option value="fertilizing">Fertilizing</option>
+                  <option value="seeding">Seeding</option>
+                  <option value="mowing">Mowing</option>
+                  <option value="aeration">Aeration</option>
+                  <option value="inspection">Inspection / Other</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="qe-property">Property</label>
+                <select id="qe-property" class="input"></select>
+              </div>
+            </div>
+            <div class="row" style="justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary btn-sm">Save to Calendar</button>
+            </div>
+          </form>
+
+          <div id="selected-day-events" class="stack"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="../shared/units.js"></script>
+  <script defer src="../shared/store.js"></script>
+  <script defer src="../shared/layout.js"></script>
+  <script defer src="./home.js"></script>
+</body>
+</html>

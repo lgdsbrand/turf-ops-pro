@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">📦 Fertilizer, Seed &amp; Chemical Inventory</h1>
+        <p class="page-subtitle">Add products, default application rates, and package costs at the top; manage stock in the table below.</p>
+      </div>
+      <div class="row">
+        <a class="btn btn-soft" href="../fertilizing/index.html">🧪 Fert Calc</a>
+        <a class="btn btn-soft" href="../seeding/index.html">🌱 Seed Calc</a>
+      </div>
+    </div>
+
+    <section class="grid grid-3" id="inv-kpis" style="margin-bottom:1.25rem;"></section>
+
+    <!-- Top Add/Edit Product Form -->
+    <section class="card" style="margin-bottom:1.25rem;">
+      <div class="card-header">
+        <h2 class="card-title" id="inv-form-title">➕ Add Fertilizer / Seed / Product</h2>
+        <button type="button" class="btn btn-sm" id="inv-cancel-btn" style="display:none;">Cancel Edit</button>
+      </div>
+
+      <form id="inv-form" class="stack">
+        <input type="hidden" id="inv-id" />
+        <div class="form-grid">
+          <div class="field">
+            <label for="inv-name">Product Name *</label>
+            <input type="text" id="inv-name" class="input" placeholder="e.g., Lesco 24-0-11 Slow Release" required />
+          </div>
+          <div class="field">
+            <label for="inv-category">Category / Form</label>
+            <select id="inv-category" class="input">
+              <option value="Granular Fertilizer">Granular Fertilizer</option>
+              <option value="Liquid Fertilizer">Liquid Fertilizer</option>
+              <option value="Grass Seed">Grass Seed</option>
+              <option value="Weed/Pest Control">Weed / Pest Control</option>
+              <option value="Soil Amendment">Soil Amendment</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inv-npk">NPK Analysis (if fertilizer)</label>
+            <input type="text" id="inv-npk" class="input" placeholder="e.g., 24-0-11" />
+          </div>
+          <div class="field">
+            <label for="inv-rate">Default Application Rate</label>
+            <div class="input-group">
+              <input type="number" id="inv-rate" class="input" min="0" step="any" value="3.5" />
+              <select id="inv-rate-unit" class="input unit-select">
+                <option value="lbs_1000">lbs / 1,000 sq ft</option>
+                <option value="oz_1000">oz / 1,000 sq ft</option>
+                <option value="lbs_acre">lbs / acre</option>
+                <option value="floz_1000">fl oz / 1,000 sq ft</option>
+                <option value="pt_acre">pints / acre</option>
+                <option value="qt_acre">quarts / acre</option>
+                <option value="gal_acre">gal / acre</option>
+                <option value="kg_100sqm">kg / 100 sq m</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="inv-pkg-size">Package / Container Size</label>
+            <div class="input-group">
+              <input type="number" id="inv-pkg-size" class="input" min="0.01" step="any" value="50" />
+              <select id="inv-pkg-unit" class="input unit-select">
+                <option value="lbs">lbs</option>
+                <option value="kg">kg</option>
+                <option value="oz">oz</option>
+                <option value="gal">gal</option>
+                <option value="qt">qt</option>
+                <option value="floz">fl oz</option>
+                <option value="L">L</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="inv-cost">Cost per Package ($)</label>
+            <input type="number" id="inv-cost" class="input" min="0" step="0.01" value="35.00" />
+          </div>
+          <div class="field">
+            <label for="inv-qty">Quantity in Stock</label>
+            <input type="number" id="inv-qty" class="input" min="0" step="0.1" value="10" />
+          </div>
+          <div class="field">
+            <label for="inv-low">Low Stock Alert At</label>
+            <input type="number" id="inv-low" class="input" min="0" step="1" value="4" />
+          </div>
+        </div>
+
+        <div class="form-grid" style="align-items:end;">
+          <div class="field">
+            <label for="inv-density">Liquid Weight (lbs/gal, optional)</label>
+            <input type="number" id="inv-density" class="input" min="0" step="0.1" value="0" placeholder="e.g., 10.6 for liquids" />
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label for="inv-notes">Supplier / Application Notes</label>
+            <input type="text" id="inv-notes" class="input" placeholder="e.g., 50% slow release, spreader setting 4.5" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn btn-primary">Save to Inventory</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Inventory Table -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Inventory Table</h2>
+        <div class="row">
+          <input type="search" id="inv-search" class="input" placeholder="Search products or NPK..." style="width:220px;" />
+          <select id="inv-filter-cat" class="input" style="width:auto;">
+            <option value="all">All Categories</option>
+            <option value="Granular Fertilizer">Granular Fertilizer</option>
+            <option value="Liquid Fertilizer">Liquid Fertilizer</option>
+            <option value="Grass Seed">Grass Seed</option>
+            <option value="Weed/Pest Control">Weed / Pest Control</option>
+            <option value="Soil Amendment">Soil Amendment</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Category</th>
+              <th>App Rate</th>
+              <th>Unit Size</th>
+              <th class="num">Cost / Unit</th>
+              <th class="num">Est. Cost / 1,000 sq ft</th>
+              <th class="num">In Stock</th>
+              <th class="num">Total Value</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inv-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="../shared/units.js"></script>
+  <script defer src="../shared/store.js"></script>
+  <script defer src="../shared/layout.js"></script>
+  <script defer src="./inventory.js"></script>
+</body>
+</html>

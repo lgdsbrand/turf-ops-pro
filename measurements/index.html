@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Measurements — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">📐 Turf Measurements &amp; Exclusions</h1>
+        <p class="page-subtitle">Add turf areas and subtract trees, landscape beds, playgrounds, patios, and buildings to get net treatable sq ft.</p>
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-primary" id="meas-save-prop-btn">💾 Save Net Turf to Property</button>
+        <a class="btn btn-soft" id="meas-to-seed" href="../seeding/index.html">🌱 Seed Calc →</a>
+        <a class="btn btn-soft" id="meas-to-fert" href="../fertilizing/index.html">🧪 Fert Calc →</a>
+      </div>
+    </div>
+
+    <!-- Property Selector & Live Totals -->
+    <section class="card" style="margin-bottom:1.15rem;">
+      <div class="form-grid" style="align-items:end;">
+        <div class="field">
+          <label for="meas-property">Active Property</label>
+          <select id="meas-property" class="input"></select>
+        </div>
+        <div class="field">
+          <label for="meas-new-prop-name">Or Create New Property Name</label>
+          <div class="input-group">
+            <input type="text" id="meas-new-prop-name" class="input" placeholder="e.g., Lincoln Elementary Field" />
+            <button type="button" class="btn" id="meas-create-prop-btn">+ Create</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-4" id="meas-kpis" style="margin-bottom:1.25rem;"></section>
+
+    <section class="grid grid-2">
+      <!-- (+) Add Turf Areas -->
+      <div class="card stack">
+        <div class="card-header">
+          <h2 class="card-title" style="color:var(--primary-text);">➕ Add Turf Measurements</h2>
+        </div>
+
+        <form id="add-turf-form" class="stack" style="background:var(--surface-alt); padding:0.85rem; border-radius:var(--radius-sm); border:1px solid var(--border);">
+          <div class="form-grid">
+            <div class="field">
+              <label for="add-label">Area Label</label>
+              <input type="text" id="add-label" class="input" placeholder="e.g., Front Lawn, North Field" required />
+            </div>
+            <div class="field">
+              <label for="add-shape">Measurement Method</label>
+              <select id="add-shape" class="input">
+                <option value="rect">Rectangle (Length × Width)</option>
+                <option value="direct">Direct Area (sq ft, acres, etc.)</option>
+                <option value="circle">Circle (Diameter)</option>
+                <option value="triangle">Triangle (½ × Base × Height)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid" id="add-dims-wrap"></div>
+
+          <div class="row" style="justify-content:space-between;">
+            <div class="field" style="width:110px;">
+              <label for="add-qty">Count (×)</label>
+              <input type="number" id="add-qty" class="input" min="1" step="1" value="1" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="margin-top:1.15rem;">+ Add Turf Area</button>
+          </div>
+        </form>
+
+        <div id="add-list" class="stack"></div>
+      </div>
+
+      <!-- (-) Take Away Exclusions -->
+      <div class="card stack">
+        <div class="card-header">
+          <h2 class="card-title" style="color:var(--danger);">➖ Take Away Exclusions</h2>
+        </div>
+
+        <form id="sub-excl-form" class="stack" style="background:var(--surface-alt); padding:0.85rem; border-radius:var(--radius-sm); border:1px solid var(--border);">
+          <div class="form-grid">
+            <div class="field">
+              <label for="sub-label">Exclusion Label</label>
+              <input type="text" id="sub-label" class="input" placeholder="e.g., Oak Tree Rings, Playground" required />
+            </div>
+            <div class="field">
+              <label for="sub-category">Exclusion Type</label>
+              <select id="sub-category" class="input">
+                <option value="Trees">Trees / Tree Rings</option>
+                <option value="Landscape Beds">Landscape Beds / Mulch</option>
+                <option value="Playgrounds">Playgrounds</option>
+                <option value="Hardscape / Building">Patio / Driveway / Building</option>
+                <option value="Pool / Pond">Pool / Pond / Water</option>
+                <option value="Other">Other Exclusion</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sub-shape">Measurement Method</label>
+              <select id="sub-shape" class="input">
+                <option value="circle">Circle (Diameter — great for trees)</option>
+                <option value="rect">Rectangle (Length × Width)</option>
+                <option value="direct">Direct Area (sq ft, sq yd, etc.)</option>
+                <option value="triangle">Triangle (½ × Base × Height)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid" id="sub-dims-wrap"></div>
+
+          <div class="row" style="justify-content:space-between;">
+            <div class="field" style="width:110px;">
+              <label for="sub-qty">Count (×)</label>
+              <input type="number" id="sub-qty" class="input" min="1" step="1" value="1" />
+            </div>
+            <button type="submit" class="btn btn-danger" style="margin-top:1.15rem;">− Subtract Exclusion</button>
+          </div>
+        </form>
+
+        <div id="sub-category-summary" class="row"></div>
+        <div id="sub-list" class="stack"></div>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="../shared/units.js"></script>
+  <script defer src="../shared/store.js"></script>
+  <script defer src="../shared/layout.js"></script>
+  <script defer src="./measurements.js"></script>
+</body>
+</html>

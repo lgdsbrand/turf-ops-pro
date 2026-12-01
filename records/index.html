@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Records — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">📋 Application &amp; Work Records</h1>
+        <p class="page-subtitle">Track every seeding, fertilizing, mowing, and turf service across properties and crew members.</p>
+      </div>
+      <div class="row no-print">
+        <button type="button" class="btn" id="rec-export-csv">⬇ Export CSV</button>
+        <button type="button" class="btn" onclick="window.print()">🖨 Print Report</button>
+      </div>
+    </div>
+
+    <section class="grid grid-3" id="rec-kpis" style="margin-bottom:1.25rem;"></section>
+
+    <section class="card no-print" style="margin-bottom:1.25rem;">
+      <div class="card-header">
+        <h2 class="card-title">➕ Log Manual Work / Application Record</h2>
+      </div>
+      <form id="rec-form" class="stack">
+        <div class="form-grid">
+          <div class="field">
+            <label for="rec-date">Date</label>
+            <input type="date" id="rec-date" class="input" required />
+          </div>
+          <div class="field">
+            <label for="rec-property">Property</label>
+            <select id="rec-property" class="input"></select>
+          </div>
+          <div class="field">
+            <label for="rec-type">Service Type</label>
+            <select id="rec-type" class="input">
+              <option value="Fertilizing">Fertilizing</option>
+              <option value="Seeding">Seeding</option>
+              <option value="Mowing">Mowing</option>
+              <option value="Aeration">Aeration / Cultural</option>
+              <option value="Weed/Pest">Weed / Pest Control</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rec-crew">Crew Member</label>
+            <select id="rec-crew" class="input"></select>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="rec-product">Product / Service Description</label>
+            <input type="text" id="rec-product" class="input" placeholder="e.g., TurfPro 24-0-11 or Core Aeration" required />
+          </div>
+          <div class="field">
+            <label for="rec-area">Area Treated (sq ft)</label>
+            <input type="number" id="rec-area" class="input" min="0" step="1" value="10000" />
+          </div>
+          <div class="field">
+            <label for="rec-rate">Rate Applied</label>
+            <input type="text" id="rec-rate" class="input" placeholder="e.g., 3.1 lbs / 1,000 sq ft" />
+          </div>
+          <div class="field">
+            <label for="rec-total">Total Product / Qty Used</label>
+            <input type="text" id="rec-total" class="input" placeholder="e.g., 31 lbs" />
+          </div>
+        </div>
+
+        <div class="form-grid" style="align-items:end;">
+          <div class="field">
+            <label for="rec-cost">Material / Job Cost ($)</label>
+            <input type="number" id="rec-cost" class="input" min="0" step="0.01" value="0" />
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label for="rec-notes">Notes (Weather, settings, observations)</label>
+            <input type="text" id="rec-notes" class="input" placeholder="e.g., Wind 4 mph, irrigated after application" />
+          </div>
+          <div class="field">
+            <button type="submit" class="btn btn-primary">Save Record</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Application History</h2>
+        <div class="row no-print">
+          <input type="search" id="rec-search" class="input" placeholder="Search product, notes..." style="width:190px;" />
+          <select id="rec-filter-prop" class="input" style="width:auto;"></select>
+          <select id="rec-filter-type" class="input" style="width:auto;">
+            <option value="all">All Types</option>
+            <option value="Fertilizing">Fertilizing</option>
+            <option value="Seeding">Seeding</option>
+            <option value="Mowing">Mowing</option>
+            <option value="Aeration">Aeration</option>
+            <option value="Weed/Pest">Weed / Pest</option>
+            <option value="Other">Other</option>
+          </select>
+          <select id="rec-filter-crew" class="input" style="width:auto;"></select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Property</th>
+              <th>Type</th>
+              <th>Product / Service</th>
+              <th class="num">Area</th>
+              <th>Rate</th>
+              <th>Total Applied</th>
+              <th class="num">Cost</th>
+              <th>Crew</th>
+              <th class="no-print">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rec-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="../shared/units.js"></script>
+  <script defer src="../shared/store.js"></script>
+  <script defer src="../shared/layout.js"></script>
+  <script defer src="./records.js"></script>
+</body>
+</html>
