@@ -127,6 +127,11 @@
 
     calculate();
 
+    window.addEventListener('turfops:synced', function () {
+      populateDropdowns();
+      calculate();
+    });
+
     document.getElementById('seed-property').addEventListener('change', function (e) {
       const prop = store.getProperties().find(function (p) { return p.id === e.target.value; });
       if (prop) {

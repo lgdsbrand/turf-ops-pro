@@ -237,6 +237,11 @@
 
     calculate();
 
+    window.addEventListener('turfops:synced', function () {
+      populateDropdowns();
+      calculate();
+    });
+
     document.getElementById('fert-mode-tabs').addEventListener('click', function (e) {
       const btn = e.target.closest('button[data-mode]');
       if (btn) setMode(btn.dataset.mode);

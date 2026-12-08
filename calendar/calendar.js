@@ -351,6 +351,11 @@
     document.getElementById('ev-date').value = selectedDate;
     renderCalendar();
 
+    window.addEventListener('turfops:synced', function () {
+      populateDropdowns();
+      renderCalendar();
+    });
+
     document.getElementById('cal-view-tabs').addEventListener('click', function (e) {
       const btn = e.target.closest('button[data-view]');
       if (!btn) return;

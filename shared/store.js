@@ -1,7 +1,11 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'turfops_pro_data_v1';
+  const STORAGE_BASE_KEY = 'turfops_pro_data_v1';
+  let activeStorageKey = STORAGE_BASE_KEY;
+  let supabaseClient = null;
+  let currentUser = null;
+  let syncTimer = null;
 
   function todayISO(offsetDays) {
     const d = new Date();
@@ -257,10 +261,18 @@
 
   function load() {
     try {
-      const raw = global.localStorage.getItem(STORAGE_KEY);
+      const raw = global.localStorage.getItem(activeStorageKey);
       if (!raw) {
+        const legacyRaw = activeStorageKey !== STORAGE_BASE_KEY
+          ? global.localStorage.getItem(STORAGE_BASE_KEY)
+          : null;
+        if (legacyRaw) {
+          const legacyParsed = Object.assign(createSeedData(), JSON.parse(legacyRaw));
+          global.localStorage.setItem(activeStorageKey, JSON.stringify(legacyParsed));
+          return legacyParsed;
+        }
         const seed = createSeedData();
-        save(seed);
+        global.localStorage.setItem(activeStorageKey, JSON.stringify(seed));
         return seed;
       }
       const parsed = JSON.parse(raw);
@@ -270,8 +282,55 @@
     }
   }
 
+  function scheduleCloudPush(data) {
+    if (!supabaseClient || !currentUser) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () {
+      pushToCloud(data).catch(function () {});
+    }, 350);
+  }
+
+  async function pushToCloud(data) {
+    if (!supabaseClient || !currentUser) return;
+    await supabaseClient
+      .from('turf_workspaces')
+      .upsert({
+        user_id: currentUser.id,
+        data: data,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id' });
+  }
+
+  async function syncFromCloud(client, user) {
+    supabaseClient = client;
+    currentUser = user;
+    activeStorageKey = user && user.id ? `${STORAGE_BASE_KEY}_${user.id}` : STORAGE_BASE_KEY;
+
+    if (!supabaseClient || !currentUser) return;
+    try {
+      const res = await supabaseClient
+        .from('turf_workspaces')
+        .select('data, updated_at')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+
+      if (res && res.data && res.data.data && typeof res.data.data === 'object') {
+        const merged = Object.assign(createSeedData(), res.data.data);
+        global.localStorage.setItem(activeStorageKey, JSON.stringify(merged));
+        global.dispatchEvent(new CustomEvent('turfops:synced', { detail: merged }));
+      } else {
+        const localData = load();
+        await pushToCloud(localData);
+        global.dispatchEvent(new CustomEvent('turfops:synced', { detail: localData }));
+      }
+    } catch (e) {
+      // Keep cached local data if offline
+    }
+  }
+
   function save(data) {
-    global.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    global.localStorage.setItem(activeStorageKey, JSON.stringify(data));
+    scheduleCloudPush(data);
     return data;
   }
 
@@ -429,6 +488,7 @@
     load,
     save,
     update,
+    syncFromCloud,
     getActiveCrew,
     setActiveCrew,
     addCrewMember,

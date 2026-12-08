@@ -93,6 +93,8 @@
     layout.init('properties');
     render();
 
+    window.addEventListener('turfops:synced', render);
+
     document.getElementById('prop-search').addEventListener('input', render);
     document.getElementById('prop-clear-btn').addEventListener('click', clearForm);
 

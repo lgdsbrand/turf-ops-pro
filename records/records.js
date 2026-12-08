@@ -135,6 +135,11 @@
 
     render();
 
+    window.addEventListener('turfops:synced', function () {
+      populateDropdowns();
+      render();
+    });
+
     document.getElementById('rec-property').addEventListener('change', function (e) {
       const prop = store.getProperties().find(function (p) { return p.id === e.target.value; });
       if (prop) document.getElementById('rec-area').value = prop.netSqFt;

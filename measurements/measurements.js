@@ -261,6 +261,13 @@
     populatePropertySelect();
     loadProperty(activePropId);
 
+    window.addEventListener('turfops:synced', function () {
+      const propsNow = store.getProperties();
+      if (!activePropId && propsNow[0]) activePropId = propsNow[0].id;
+      populatePropertySelect();
+      loadProperty(activePropId);
+    });
+
     document.getElementById('meas-property').addEventListener('change', function (e) {
       loadProperty(e.target.value);
     });

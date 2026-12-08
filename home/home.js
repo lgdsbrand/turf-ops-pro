@@ -286,6 +286,11 @@
     populateDropdowns();
     renderAll();
 
+    window.addEventListener('turfops:synced', function () {
+      populateDropdowns();
+      renderAll();
+    });
+
     document.getElementById('todo-date').addEventListener('change', function (e) {
       if (e.target.value) {
         selectedDate = e.target.value;

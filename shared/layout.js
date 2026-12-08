@@ -161,6 +161,7 @@
               </select>
             </div>
             <button type="button" class="btn btn-sm" id="global-backup-btn">Backup / Sync</button>
+            <div class="account-pill" id="global-account-pill" style="display:none;"></div>
           </div>
         </div>
       </div>
@@ -212,11 +213,49 @@
     });
 
     header.querySelector('#global-backup-btn').addEventListener('click', openBackupModal);
+
+    if (pendingAccountInfo) {
+      applyAccountInfo(pendingAccountInfo);
+    }
+
+    global.addEventListener('turfops:synced', function () {
+      const latest = store.load();
+      const opts = (latest.crewMembers || []).map(function (name) {
+        const sel = name === latest.activeCrewMember ? 'selected' : '';
+        return `<option value="${escapeHtml(name)}" ${sel}>${escapeHtml(name)}</option>`;
+      }).join('');
+      crewSelect.innerHTML = opts + '<option value="__add__">+ Add Member...</option>';
+    });
+  }
+
+  let pendingAccountInfo = null;
+
+  function applyAccountInfo(info) {
+    const pill = document.getElementById('global-account-pill');
+    if (!pill || !info) return;
+    const manageLink = info.manageUrl
+      ? `<a href="${escapeHtml(info.manageUrl)}" target="_blank" rel="noopener noreferrer" class="small">Billing</a>`
+      : '';
+    pill.style.display = 'inline-flex';
+    pill.innerHTML = `
+      <span class="muted" title="${escapeHtml(info.email || '')}">${escapeHtml(info.email || 'Member')}</span>
+      ${manageLink}
+      <button type="button" class="btn btn-sm" id="global-signout-btn" style="padding:0.15rem 0.5rem;">Sign Out</button>
+    `;
+    pill.querySelector('#global-signout-btn').addEventListener('click', function () {
+      if (typeof info.onSignOut === 'function') info.onSignOut();
+    });
+  }
+
+  function setAccountInfo(info) {
+    pendingAccountInfo = info;
+    applyAccountInfo(info);
   }
 
   global.TurfLayout = {
     init,
     toast,
-    escapeHtml
+    escapeHtml,
+    setAccountInfo
   };
 })(window);

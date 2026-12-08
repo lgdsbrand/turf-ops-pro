@@ -145,6 +145,8 @@
     layout.init('inventory');
     render();
 
+    window.addEventListener('turfops:synced', render);
+
     document.getElementById('inv-search').addEventListener('input', render);
     document.getElementById('inv-filter-cat').addEventListener('change', render);
     document.getElementById('inv-cancel-btn').addEventListener('click', clearForm);
