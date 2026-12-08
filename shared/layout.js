@@ -121,6 +121,12 @@
       return `<a class="${cls}" href="${t.href}"><span>${t.icon}</span><span>${t.label}</span></a>`;
     }).join('');
 
+    const currentTab = TABS.find(function (t) { return t.key === activeTabKey; }) || TABS[0];
+    const dropdownItemsHtml = TABS.map(function (t) {
+      const isActive = t.key === activeTabKey;
+      return `<a class="page-menu-item ${isActive ? 'active' : ''}" href="${t.href}"><span>${t.icon} ${t.label}</span>${isActive ? '<span class="small">●</span>' : ''}</a>`;
+    }).join('');
+
     const crewOptions = (data.crewMembers || []).map(function (name) {
       const sel = name === data.activeCrewMember ? 'selected' : '';
       return `<option value="${escapeHtml(name)}" ${sel}>${escapeHtml(name)}</option>`;
@@ -129,13 +135,28 @@
     header.innerHTML = `
       <div class="topbar-inner">
         <div class="topbar-row">
-          <a class="brand" href="../home/index.html">
-            <span class="brand-badge">🌿</span>
-            <span>
-              TurfOps Pro
-              <span class="brand-sub">Turf • Seeding • Fertilizing</span>
-            </span>
-          </a>
+          <div class="topbar-left">
+            <a class="brand" href="../home/index.html">
+              <span class="brand-badge">🌿</span>
+              <span>
+                TurfOps Pro
+                <span class="brand-sub">Turf • Seeding • Fertilizing</span>
+              </span>
+            </a>
+            <a class="btn btn-sm home-quick-btn ${activeTabKey === 'home' ? 'is-home' : ''}" href="../home/index.html" title="Go to Home Dashboard">🏠 Home</a>
+          </div>
+
+          <div class="topbar-center">
+            <button type="button" class="page-menu-btn" id="global-page-menu-btn" aria-haspopup="true" aria-expanded="false">
+              <span>${currentTab.icon}</span>
+              <span>Pages: ${escapeHtml(currentTab.label)}</span>
+              <span style="font-size:0.75rem; opacity:0.7;">▾</span>
+            </button>
+            <div class="page-menu-dropdown" id="global-page-menu-dropdown" role="menu">
+              ${dropdownItemsHtml}
+            </div>
+          </div>
+
           <div class="topbar-controls">
             <div class="crew-pill">
               <label for="global-crew-select">Crew:</label>
@@ -154,6 +175,26 @@
     `;
 
     document.body.insertBefore(header, document.body.firstChild);
+
+    const pageMenuBtn = header.querySelector('#global-page-menu-btn');
+    const pageMenuDropdown = header.querySelector('#global-page-menu-dropdown');
+    pageMenuBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const open = pageMenuDropdown.classList.toggle('open');
+      pageMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) {
+      if (!pageMenuDropdown.contains(e.target) && e.target !== pageMenuBtn) {
+        pageMenuDropdown.classList.remove('open');
+        pageMenuBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        pageMenuDropdown.classList.remove('open');
+        pageMenuBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
 
     const crewSelect = header.querySelector('#global-crew-select');
     crewSelect.addEventListener('change', function () {
