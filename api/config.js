@@ -9,7 +9,10 @@ module.exports = async function handler(req, res) {
   }
 
   const supa = getSupabaseConfig();
-  const whopCheckoutUrl = process.env.WHOP_CHECKOUT_URL || '';
+  let whopCheckoutUrl = (process.env.WHOP_CHECKOUT_URL || '').trim();
+  if (whopCheckoutUrl && !/^https?:\/\//i.test(whopCheckoutUrl)) {
+    whopCheckoutUrl = `https://${whopCheckoutUrl}`;
+  }
   const missingServerEnv = [];
   if (!supa.serviceRoleKey) missingServerEnv.push('SUPABASE_SERVICE_ROLE_KEY');
   if (!process.env.WHOP_API_KEY) missingServerEnv.push('WHOP_API_KEY');

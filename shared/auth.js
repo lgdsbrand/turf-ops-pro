@@ -243,8 +243,9 @@
   }
 
   function buildCheckoutUrl(email) {
-    const base = (config.whopCheckoutUrl || '').trim();
+    let base = (config.whopCheckoutUrl || '').trim();
     if (!base) return '';
+    if (!/^https?:\/\//i.test(base)) base = `https://${base}`;
     try {
       const u = new URL(base);
       if (email && !u.searchParams.has('email')) {
