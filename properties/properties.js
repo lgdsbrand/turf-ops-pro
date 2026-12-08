@@ -64,9 +64,9 @@
           ${p.notes ? `<p class="small muted" style="margin:0.5rem 0;">📝 ${esc(p.notes)}</p>` : ''}
 
           <div class="row" style="margin-top:0.75rem;">
-            <a class="btn btn-sm btn-soft" href="../measurements/index.html?propertyId=${encodeURIComponent(p.id)}">📐 Measure</a>
-            <a class="btn btn-sm btn-soft" href="../seeding/index.html?propertyId=${encodeURIComponent(p.id)}">🌱 Seed</a>
-            <a class="btn btn-sm btn-soft" href="../fertilizing/index.html?propertyId=${encodeURIComponent(p.id)}">🧪 Fert</a>
+            <a class="btn btn-sm btn-soft" href="../measurements/index.html?propertyId=${encodeURIComponent(p.id)}">Measure</a>
+            <a class="btn btn-sm btn-soft" href="../seeding/index.html?propertyId=${encodeURIComponent(p.id)}">Seed</a>
+            <a class="btn btn-sm btn-soft" href="../fertilizing/index.html?propertyId=${encodeURIComponent(p.id)}">Fert</a>
             <a class="btn btn-sm" href="../records/index.html?propertyId=${encodeURIComponent(p.id)}">📋 Records</a>
             <button type="button" class="btn btn-sm prop-edit-btn" data-id="${esc(p.id)}">Edit</button>
             <button type="button" class="btn btn-sm btn-danger prop-del-btn" data-id="${esc(p.id)}">Delete</button>
