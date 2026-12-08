@@ -26,6 +26,7 @@ In **Vercel Dashboard → `turf-ops-pro` → Settings → Environment Variables*
 - `WHOP_API_KEY` = your Whop API key (**Whop Dashboard → Developers → API Keys**, with `member:basic:read` and `member:email:read` permissions)
 - `WHOP_WEBHOOK_SECRET` = your Whop webhook signing secret (`ws_...` from **Whop Dashboard → Developers → Webhooks**)
 - `WHOP_CHECKOUT_URL` = your Whop product/plan checkout link (e.g. `https://whop.com/checkout/plan_...`)
+- *(Optional)* `ADMIN_EMAILS` = comma-separated owner/comp emails that bypass the Whop paywall for free access
 - *(Optional)* `WHOP_PLAN_ID` = comma-separated `plan_...` IDs if you want to restrict access to specific plans
 - *(Optional)* `WHOP_PRODUCT_ID` = comma-separated `prod_...` IDs if you want to restrict access to specific products
 

@@ -91,6 +91,16 @@ async function lookupActiveWhopMemberByEmail(email) {
   };
 }
 
+function isOwnerOrCompEmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return false;
+  const list = String(process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map(function (s) { return s.trim().toLowerCase(); })
+    .filter(Boolean);
+  return list.includes(clean);
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST' && req.method !== 'GET') {
     res.setHeader('Allow', 'GET, POST');
@@ -126,6 +136,29 @@ module.exports = async function handler(req, res) {
 
     const forceRefresh = req.query && req.query.refresh === '1';
     let cached = await findMembershipByUserOrEmail(user.id, user.email);
+
+    const isComped = isOwnerOrCompEmail(user.email) ||
+      (cached && cached.is_active && (cached.status === 'owner' || cached.status === 'comped'));
+
+    if (isComped) {
+      const savedOwner = (!cached || !cached.is_active || !cached.user_id)
+        ? await upsertMembershipRecord({
+            user_id: user.id,
+            email: user.email,
+            status: (cached && cached.status === 'comped') ? 'comped' : 'owner',
+            is_active: true
+          })
+        : cached;
+      return sendJson(res, 200, {
+        active: true,
+        source: 'owner',
+        membership: {
+          status: savedOwner.status || 'owner',
+          manageUrl: null,
+          currentPeriodEnd: null
+        }
+      });
+    }
 
     if (cached && cached.is_active && !forceRefresh) {
       if (!cached.user_id) {
