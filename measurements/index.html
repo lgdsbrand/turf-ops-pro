@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Measurements — TurfOps Pro</title>
-  <link rel="stylesheet" href="../shared/styles.css?v=2" />
+  <title>Measurements â€” TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css?v=3" />
 </head>
 <body>
   <main class="page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">📐 Turf Measurements &amp; Exclusions</h1>
+        <h1 class="page-title">ðŸ“ Turf Measurements &amp; Exclusions</h1>
         <p class="page-subtitle">Add turf areas and subtract trees, landscape beds, playgrounds, patios, and buildings to get net treatable sq ft.</p>
       </div>
       <div class="row">
-        <button type="button" class="btn btn-primary" id="meas-save-prop-btn">💾 Save Net Turf to Property</button>
-        <a class="btn btn-soft" id="meas-to-seed" href="../seeding/index.html">🌱 Seed Calc →</a>
-        <a class="btn btn-soft" id="meas-to-fert" href="../fertilizing/index.html">🧪 Fert Calc →</a>
+        <button type="button" class="btn btn-primary" id="meas-save-prop-btn">ðŸ’¾ Save Net Turf to Property</button>
+        <a class="btn btn-soft" id="meas-to-seed" href="../seeding/index.html">ðŸŒ± Seed Calc â†’</a>
+        <a class="btn btn-soft" id="meas-to-fert" href="../fertilizing/index.html">ðŸ§ª Fert Calc â†’</a>
       </div>
     </div>
 
@@ -43,7 +43,7 @@
       <!-- (+) Add Turf Areas -->
       <div class="card stack">
         <div class="card-header">
-          <h2 class="card-title" style="color:var(--primary-text);">➕ Add Turf Measurements</h2>
+          <h2 class="card-title" style="color:var(--primary-text);">âž• Add Turf Measurements</h2>
         </div>
 
         <form id="add-turf-form" class="stack" style="background:var(--surface-alt); padding:0.85rem; border-radius:var(--radius-sm); border:1px solid var(--border);">
@@ -55,10 +55,10 @@
             <div class="field">
               <label for="add-shape">Measurement Method</label>
               <select id="add-shape" class="input">
-                <option value="rect">Rectangle (Length × Width)</option>
+                <option value="rect">Rectangle (Length Ã— Width)</option>
                 <option value="direct">Direct Area (sq ft, acres, etc.)</option>
                 <option value="circle">Circle (Diameter)</option>
-                <option value="triangle">Triangle (½ × Base × Height)</option>
+                <option value="triangle">Triangle (Â½ Ã— Base Ã— Height)</option>
               </select>
             </div>
           </div>
@@ -67,7 +67,7 @@
 
           <div class="row" style="justify-content:space-between;">
             <div class="field" style="width:110px;">
-              <label for="add-qty">Count (×)</label>
+              <label for="add-qty">Count (Ã—)</label>
               <input type="number" id="add-qty" class="input" min="1" step="1" value="1" />
             </div>
             <button type="submit" class="btn btn-primary" style="margin-top:1.15rem;">+ Add Turf Area</button>
@@ -80,7 +80,7 @@
       <!-- (-) Take Away Exclusions -->
       <div class="card stack">
         <div class="card-header">
-          <h2 class="card-title" style="color:var(--danger);">➖ Take Away Exclusions</h2>
+          <h2 class="card-title" style="color:var(--danger);">âž– Take Away Exclusions</h2>
         </div>
 
         <form id="sub-excl-form" class="stack" style="background:var(--surface-alt); padding:0.85rem; border-radius:var(--radius-sm); border:1px solid var(--border);">
@@ -103,10 +103,10 @@
             <div class="field">
               <label for="sub-shape">Measurement Method</label>
               <select id="sub-shape" class="input">
-                <option value="circle">Circle (Diameter — great for trees)</option>
-                <option value="rect">Rectangle (Length × Width)</option>
+                <option value="circle">Circle (Diameter â€” great for trees)</option>
+                <option value="rect">Rectangle (Length Ã— Width)</option>
                 <option value="direct">Direct Area (sq ft, sq yd, etc.)</option>
-                <option value="triangle">Triangle (½ × Base × Height)</option>
+                <option value="triangle">Triangle (Â½ Ã— Base Ã— Height)</option>
               </select>
             </div>
           </div>
@@ -115,10 +115,10 @@
 
           <div class="row" style="justify-content:space-between;">
             <div class="field" style="width:110px;">
-              <label for="sub-qty">Count (×)</label>
+              <label for="sub-qty">Count (Ã—)</label>
               <input type="number" id="sub-qty" class="input" min="1" step="1" value="1" />
             </div>
-            <button type="submit" class="btn btn-danger" style="margin-top:1.15rem;">− Subtract Exclusion</button>
+            <button type="submit" class="btn btn-danger" style="margin-top:1.15rem;">âˆ’ Subtract Exclusion</button>
           </div>
         </form>
 
@@ -130,7 +130,7 @@
 
   <script defer src="../shared/units.js?v=2"></script>
   <script defer src="../shared/store.js?v=2"></script>
-  <script defer src="../shared/layout.js?v=2"></script>
+  <script defer src="../shared/layout.js?v=3"></script>
   <script defer src="../measurements/measurements.js?v=2"></script>
 </body>
 </html>

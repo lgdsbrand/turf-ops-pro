@@ -116,11 +116,6 @@
     const header = document.createElement('header');
     header.className = 'topbar';
 
-    const tabsHtml = TABS.map(function (t) {
-      const cls = t.key === activeTabKey ? 'nav-tab active' : 'nav-tab';
-      return `<a class="${cls}" href="${t.href}"><span>${t.icon}</span><span>${t.label}</span></a>`;
-    }).join('');
-
     const currentTab = TABS.find(function (t) { return t.key === activeTabKey; }) || TABS[0];
     const dropdownItemsHtml = TABS.map(function (t) {
       const isActive = t.key === activeTabKey;
@@ -168,9 +163,6 @@
             <button type="button" class="btn btn-sm" id="global-backup-btn">Backup / Sync</button>
           </div>
         </div>
-        <nav class="nav-tabs" aria-label="Primary navigation">
-          ${tabsHtml}
-        </nav>
       </div>
     `;
 
