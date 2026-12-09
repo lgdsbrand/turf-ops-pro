@@ -25,6 +25,8 @@
       version: 2,
       activeCrewMember: 'Owner',
       crewMembers: ['Owner'],
+      weatherLocation: null,
+      weatherUnit: 'F',
       properties: [],
       inventory: [],
       todos: [],

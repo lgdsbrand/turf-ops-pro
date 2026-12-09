@@ -983,6 +983,130 @@ body:not(.turf-unlocked) main.page {
   font-size: 0.8rem;
 }
 
+/* Home Weather & Forecast */
+.weather-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f1faf4 100%);
+  border-color: #cde6d6;
+}
+
+.weather-main {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2.2fr);
+  gap: 1.1rem;
+  align-items: stretch;
+}
+
+.weather-now {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.weather-temp-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.weather-icon-lg {
+  font-size: 2.3rem;
+  line-height: 1;
+}
+
+.weather-temp {
+  font-size: 2.15rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.weather-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem 0.65rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  border-top: 1px dashed var(--border);
+  padding-top: 0.55rem;
+}
+
+.weather-stats strong {
+  color: var(--text);
+}
+
+.weather-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.weather-day {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.45rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.weather-day.is-today {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.weather-day-name {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.weather-day-temps {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.weather-day-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.weather-hourly {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+@media (max-width: 1024px) {
+  .weather-main {
+    grid-template-columns: 1fr;
+  }
+  .weather-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .weather-hourly {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .weather-days {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .weather-hourly {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media print {
   .topbar, .no-print, .auth-gate { display: none !important; }
   body { background: #fff; }
