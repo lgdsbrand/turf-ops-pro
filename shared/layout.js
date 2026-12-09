@@ -62,7 +62,7 @@
               </label>
             </div>
             <div style="border-top:1px solid var(--border); padding-top:0.85rem; margin-top:0.35rem;" class="row">
-              <button type="button" class="btn btn-danger btn-sm" id="backup-reset-btn">Reset to Sample Demo Data</button>
+              <button type="button" class="btn btn-danger btn-sm" id="backup-reset-btn">Clear All Workspace Data</button>
             </div>
           </div>
         </div>
@@ -101,7 +101,7 @@
         reader.readAsText(file);
       });
       backdrop.querySelector('#backup-reset-btn').addEventListener('click', function () {
-        if (confirm('Reset all data back to the initial sample properties, inventory, and tasks?')) {
+        if (confirm('Clear all saved properties, inventory, records, calendar events, and tasks?')) {
           global.TurfStore.resetDemoData();
           global.location.reload();
         }
