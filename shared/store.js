@@ -25,6 +25,7 @@
       version: 2,
       activeCrewMember: 'Owner',
       crewMembers: ['Owner'],
+      theme: 'light',
       weatherLocation: null,
       weatherUnit: 'F',
       properties: [],

@@ -9,8 +9,28 @@
     { key: 'inventory', label: 'Inventory', icon: '📦', href: '../inventory/index.html' },
     { key: 'calendar', label: 'Calendar', icon: '📅', href: '../calendar/index.html' },
     { key: 'records', label: 'Records', icon: '📋', href: '../records/index.html' },
-    { key: 'properties', label: 'Properties', icon: '🏞️', href: '../properties/index.html' }
+    { key: 'properties', label: 'Client Hub', icon: '🏞️', href: '../properties/index.html' }
   ];
+
+  const THEME_KEY = 'turfops_theme_v1';
+
+  function applyTheme(theme) {
+    const mode = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', mode);
+    try {
+      global.localStorage.setItem(THEME_KEY, mode);
+    } catch (e) {}
+    const lightBtn = document.getElementById('global-theme-light');
+    const darkBtn = document.getElementById('global-theme-dark');
+    if (lightBtn && darkBtn) {
+      lightBtn.classList.toggle('active', mode === 'light');
+      darkBtn.classList.toggle('active', mode === 'dark');
+    }
+  }
+
+  try {
+    applyTheme(global.localStorage.getItem(THEME_KEY) || 'light');
+  } catch (e) {}
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -113,6 +133,11 @@
   function init(activeTabKey, onCrewChange) {
     const store = global.TurfStore;
     const data = store.load();
+    const initialTheme = data.theme || (function () {
+      try { return global.localStorage.getItem(THEME_KEY) || 'light'; } catch (e) { return 'light'; }
+    })();
+    applyTheme(initialTheme);
+
     const header = document.createElement('header');
     header.className = 'topbar';
 
@@ -153,15 +178,36 @@
           </div>
 
           <div class="topbar-controls">
-            <div class="crew-pill">
-              <label for="global-crew-select">Crew:</label>
-              <select id="global-crew-select" title="Active Crew Member">
-                ${crewOptions}
-                <option value="__add__">+ Add Member...</option>
-              </select>
+            <div class="segmented" role="group" aria-label="Theme">
+              <button type="button" id="global-theme-light" class="${initialTheme === 'light' ? 'active' : ''}" style="padding:0.28rem 0.55rem; font-size:0.78rem;" title="Light Mode">☀️ Light</button>
+              <button type="button" id="global-theme-dark" class="${initialTheme === 'dark' ? 'active' : ''}" style="padding:0.28rem 0.55rem; font-size:0.78rem;" title="Dark Mode">🌙 Dark</button>
             </div>
-            <button type="button" class="btn btn-sm" id="global-backup-btn">Backup / Sync</button>
-            <div class="account-pill" id="global-account-pill" style="display:none;"></div>
+
+            <div class="profile-wrap">
+              <button type="button" class="profile-btn" id="global-profile-btn" aria-haspopup="true" aria-expanded="false">
+                <span>👤</span>
+                <span>Profile</span>
+                <span style="font-size:0.75rem; opacity:0.7;">▾</span>
+              </button>
+              <div class="profile-dropdown" id="global-profile-dropdown" role="menu">
+                <div class="profile-email-box" id="global-account-box">
+                  <div class="small muted">Signed in as</div>
+                  <div class="profile-email" id="global-account-email">Member</div>
+                  <div id="global-account-billing" style="margin-top:0.25rem;"></div>
+                </div>
+
+                <div class="field">
+                  <label for="global-crew-select">Active Crew Member</label>
+                  <select id="global-crew-select" class="input" title="Active Crew Member">
+                    ${crewOptions}
+                    <option value="__add__">+ Add Member...</option>
+                  </select>
+                </div>
+
+                <button type="button" class="btn btn-sm" id="global-backup-btn" style="width:100%;">Backup / Sync</button>
+                <button type="button" class="btn btn-sm btn-danger" id="global-signout-btn" style="width:100%; display:none;">Sign Out</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -171,22 +217,57 @@
 
     const pageMenuBtn = header.querySelector('#global-page-menu-btn');
     const pageMenuDropdown = header.querySelector('#global-page-menu-dropdown');
+    const profileBtn = header.querySelector('#global-profile-btn');
+    const profileDropdown = header.querySelector('#global-profile-dropdown');
+
+    function closeMenus() {
+      pageMenuDropdown.classList.remove('open');
+      pageMenuBtn.setAttribute('aria-expanded', 'false');
+      profileDropdown.classList.remove('open');
+      profileBtn.setAttribute('aria-expanded', 'false');
+    }
+
     pageMenuBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      const open = pageMenuDropdown.classList.toggle('open');
-      pageMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      const willOpen = !pageMenuDropdown.classList.contains('open');
+      closeMenus();
+      if (willOpen) {
+        pageMenuDropdown.classList.add('open');
+        pageMenuBtn.setAttribute('aria-expanded', 'true');
+      }
     });
+
+    profileBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const willOpen = !profileDropdown.classList.contains('open');
+      closeMenus();
+      if (willOpen) {
+        profileDropdown.classList.add('open');
+        profileBtn.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    profileDropdown.addEventListener('click', function (e) {
+      e.stopPropagation();
+    });
+
     document.addEventListener('click', function (e) {
-      if (!pageMenuDropdown.contains(e.target) && e.target !== pageMenuBtn) {
-        pageMenuDropdown.classList.remove('open');
-        pageMenuBtn.setAttribute('aria-expanded', 'false');
+      if (!pageMenuDropdown.contains(e.target) && e.target !== pageMenuBtn &&
+          !profileDropdown.contains(e.target) && e.target !== profileBtn) {
+        closeMenus();
       }
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
-        pageMenuDropdown.classList.remove('open');
-        pageMenuBtn.setAttribute('aria-expanded', 'false');
-      }
+      if (e.key === 'Escape') closeMenus();
+    });
+
+    header.querySelector('#global-theme-light').addEventListener('click', function () {
+      applyTheme('light');
+      store.update(function (d) { d.theme = 'light'; });
+    });
+    header.querySelector('#global-theme-dark').addEventListener('click', function () {
+      applyTheme('dark');
+      store.update(function (d) { d.theme = 'dark'; });
     });
 
     const crewSelect = header.querySelector('#global-crew-select');
@@ -212,7 +293,10 @@
       if (typeof onCrewChange === 'function') onCrewChange(crewSelect.value);
     });
 
-    header.querySelector('#global-backup-btn').addEventListener('click', openBackupModal);
+    header.querySelector('#global-backup-btn').addEventListener('click', function () {
+      closeMenus();
+      openBackupModal();
+    });
 
     if (pendingAccountInfo) {
       applyAccountInfo(pendingAccountInfo);
@@ -220,6 +304,7 @@
 
     global.addEventListener('turfops:synced', function () {
       const latest = store.load();
+      if (latest.theme) applyTheme(latest.theme);
       const opts = (latest.crewMembers || []).map(function (name) {
         const sel = name === latest.activeCrewMember ? 'selected' : '';
         return `<option value="${escapeHtml(name)}" ${sel}>${escapeHtml(name)}</option>`;
@@ -231,20 +316,22 @@
   let pendingAccountInfo = null;
 
   function applyAccountInfo(info) {
-    const pill = document.getElementById('global-account-pill');
-    if (!pill || !info) return;
-    const manageLink = info.manageUrl
-      ? `<a href="${escapeHtml(info.manageUrl)}" target="_blank" rel="noopener noreferrer" class="small">Billing</a>`
-      : '';
-    pill.style.display = 'inline-flex';
-    pill.innerHTML = `
-      <span class="muted" title="${escapeHtml(info.email || '')}">${escapeHtml(info.email || 'Member')}</span>
-      ${manageLink}
-      <button type="button" class="btn btn-sm" id="global-signout-btn" style="padding:0.15rem 0.5rem;">Sign Out</button>
-    `;
-    pill.querySelector('#global-signout-btn').addEventListener('click', function () {
-      if (typeof info.onSignOut === 'function') info.onSignOut();
-    });
+    const emailEl = document.getElementById('global-account-email');
+    const billingEl = document.getElementById('global-account-billing');
+    const signOutBtn = document.getElementById('global-signout-btn');
+    if (!emailEl || !info) return;
+    emailEl.textContent = info.email || 'Member';
+    if (billingEl) {
+      billingEl.innerHTML = info.manageUrl
+        ? `<a href="${escapeHtml(info.manageUrl)}" target="_blank" rel="noopener noreferrer" class="small">Manage Whop Billing →</a>`
+        : '';
+    }
+    if (signOutBtn) {
+      signOutBtn.style.display = 'inline-flex';
+      signOutBtn.onclick = function () {
+        if (typeof info.onSignOut === 'function') info.onSignOut();
+      };
+    }
   }
 
   function setAccountInfo(info) {

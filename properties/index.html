@@ -3,26 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Properties — TurfOps Pro</title>
-  <link rel="stylesheet" href="../shared/styles.css?v=4" />
+  <title>Client Hub — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css?v=6" />
 </head>
 <body>
   <main class="page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">🏞️ Turf Properties &amp; Sites</h1>
-        <p class="page-subtitle">Manage parks, athletic fields, HOAs, and lawns with net treatable square footage.</p>
+        <h1 class="page-title">Client Hub</h1>
+        <p class="page-subtitle">Manage Lawncare (mowing &amp; weed eating) and Pest Apps clients, service schedules, payment methods, and turf areas.</p>
       </div>
       <div class="row">
-        <a class="btn btn-soft" href="../measurements/index.html">📐 Open Measurements Builder</a>
+        <div class="segmented" id="hub-mode-tabs" role="tablist" aria-label="Service Category Filter">
+          <button type="button" data-hub="both" class="active">Both</button>
+          <button type="button" data-hub="lawncare">Lawncare</button>
+          <button type="button" data-hub="pest">Pest Apps</button>
+        </div>
+        <a class="btn btn-soft" href="../measurements/index.html">Measurements Builder</a>
       </div>
     </div>
 
-    <section class="grid grid-3" id="prop-kpis" style="margin-bottom:1.25rem;"></section>
+    <section class="grid grid-4" id="prop-kpis" style="margin-bottom:1.25rem;"></section>
 
     <section class="card" style="margin-bottom:1.25rem;">
       <div class="card-header">
-        <h2 class="card-title" id="prop-form-title">Add / Edit Property</h2>
+        <h2 class="card-title" id="prop-form-title">Add / Edit Client</h2>
         <button type="button" class="btn btn-sm" id="prop-clear-btn" style="display:none;">Cancel Edit</button>
       </div>
 
@@ -30,24 +35,99 @@
         <input type="hidden" id="prop-id" />
         <div class="form-grid">
           <div class="field">
-            <label for="prop-name">Property Name *</label>
-            <input type="text" id="prop-name" class="input" placeholder="e.g., Northside Soccer Complex" required />
+            <label for="prop-name">Property / Site Name *</label>
+            <input type="text" id="prop-name" class="input" placeholder="e.g., Henderson Residence" required />
           </div>
           <div class="field">
-            <label for="prop-client">Client / Organization</label>
-            <input type="text" id="prop-client" class="input" placeholder="e.g., Parks &amp; Rec" />
+            <label for="prop-client">Client / Contact Name</label>
+            <input type="text" id="prop-client" class="input" placeholder="e.g., John Henderson" />
           </div>
           <div class="field">
             <label for="prop-address">Address / Location</label>
-            <input type="text" id="prop-address" class="input" placeholder="e.g., 250 Stadium Dr" />
+            <input type="text" id="prop-address" class="input" placeholder="e.g., 118 Maple St" />
           </div>
           <div class="field">
-            <label for="prop-turf">Primary Turf Species</label>
-            <input type="text" id="prop-turf" class="input" placeholder="e.g., Tall Fescue / KBG" />
+            <label for="prop-service-type">Service Side</label>
+            <select id="prop-service-type" class="input">
+              <option value="both">Both (Lawncare + Pest Apps)</option>
+              <option value="lawncare">Lawncare Only (Mowing / Weed Eating)</option>
+              <option value="pest">Pest Apps Only (Fert / Weed / Pest)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Lawncare Service Dropdowns -->
+        <div id="lawncare-fields" class="card" style="background:var(--surface-alt); padding:0.85rem 1rem;">
+          <div class="small" style="font-weight:800; color:var(--primary-text); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:0.55rem;">
+            Lawncare (Mowing &amp; Weed Eating)
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="prop-lawn-freq">How Often Serviced</label>
+              <select id="prop-lawn-freq" class="input">
+                <option value="Weekly">Weekly</option>
+                <option value="Bi-Weekly">Bi-Weekly (Every 2 Weeks)</option>
+                <option value="Every 10 Days">Every 10 Days</option>
+                <option value="Monthly">Monthly</option>
+                <option value="Seasonal / As Needed">Seasonal / As Needed</option>
+                <option value="One-Time">One-Time</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="prop-lawn-pay">How They Pay</label>
+              <select id="prop-lawn-pay" class="input">
+                <option value="Check">Check</option>
+                <option value="Cash">Cash</option>
+                <option value="Digital">Digital (Card / Venmo / Zelle / Online)</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="prop-lawn-rate">Rate / Price ($ Optional)</label>
+              <input type="number" id="prop-lawn-rate" class="input" min="0" step="0.01" placeholder="e.g., 55.00" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Pest Apps Service Dropdowns -->
+        <div id="pest-fields" class="card" style="background:var(--surface-alt); padding:0.85rem 1rem;">
+          <div class="small" style="font-weight:800; color:var(--accent-text); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:0.55rem;">
+            Pest Apps (Fertilizing, Weed &amp; Pest Applications)
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="prop-pest-freq">How Often Serviced</label>
+              <select id="prop-pest-freq" class="input">
+                <option value="Every 6-8 Weeks">Every 6–8 Weeks (Seasonal Program)</option>
+                <option value="Monthly">Monthly</option>
+                <option value="Quarterly">Quarterly</option>
+                <option value="Bi-Weekly">Bi-Weekly</option>
+                <option value="Weekly">Weekly</option>
+                <option value="Seasonal / As Needed">Seasonal / As Needed</option>
+                <option value="One-Time">One-Time</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="prop-pest-pay">How They Pay</label>
+              <select id="prop-pest-pay" class="input">
+                <option value="Check">Check</option>
+                <option value="Cash">Cash</option>
+                <option value="Digital">Digital (Card / Venmo / Zelle / Online)</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="prop-pest-rate">Rate / Price ($ Optional)</label>
+              <input type="number" id="prop-pest-rate" class="input" min="0" step="0.01" placeholder="e.g., 75.00" />
+            </div>
           </div>
         </div>
 
         <div class="form-grid">
+          <div class="field">
+            <label for="prop-turf">Primary Turf Species</label>
+            <input type="text" id="prop-turf" class="input" placeholder="e.g., Tall Fescue / KBG" />
+          </div>
           <div class="field">
             <label for="prop-gross">Gross Area (sq ft)</label>
             <input type="number" id="prop-gross" class="input" min="0" step="1" value="10000" />
@@ -58,19 +138,20 @@
           </div>
           <div class="field">
             <label for="prop-notes">Site Notes</label>
-            <input type="text" id="prop-notes" class="input" placeholder="Irrigation, gate codes, dog/kid rules..." />
+            <input type="text" id="prop-notes" class="input" placeholder="Gate codes, dogs, billing notes..." />
           </div>
-          <div class="field" style="justify-content:flex-end;">
-            <button type="submit" class="btn btn-primary" id="prop-submit-btn">Save Property</button>
-          </div>
+        </div>
+
+        <div class="row" style="justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary" id="prop-submit-btn">Save Client</button>
         </div>
       </form>
     </section>
 
     <section class="card">
       <div class="card-header">
-        <h2 class="card-title">Saved Properties</h2>
-        <input type="search" id="prop-search" class="input" placeholder="Search properties, clients, turf..." style="max-width:280px;" />
+        <h2 class="card-title" id="prop-list-title">All Clients (Lawncare &amp; Pest Apps)</h2>
+        <input type="search" id="prop-search" class="input" placeholder="Search clients, frequency, payment..." style="max-width:280px;" />
       </div>
       <div id="prop-list" class="grid grid-2"></div>
     </section>
@@ -78,9 +159,9 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="../shared/units.js?v=4"></script>
-  <script defer src="../shared/store.js?v=5"></script>
-  <script defer src="../shared/layout.js?v=5"></script>
+  <script defer src="../shared/store.js?v=6"></script>
+  <script defer src="../shared/layout.js?v=6"></script>
   <script defer src="../shared/auth.js?v=1"></script>
-  <script defer src="../properties/properties.js?v=4"></script>
+  <script defer src="../properties/properties.js?v=6"></script>
 </body>
 </html>

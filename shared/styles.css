@@ -2,6 +2,12 @@
   --bg: #f4f7f5;
   --surface: #ffffff;
   --surface-alt: #f8faf9;
+  --topbar-bg: rgba(255, 255, 255, 0.96);
+  --result-bg: linear-gradient(180deg, #f1faf4 0%, #ffffff 100%);
+  --result-border: #bfe3cb;
+  --weather-bg: linear-gradient(135deg, #ffffff 0%, #f1faf4 100%);
+  --weather-border: #cde6d6;
+  --gate-bg: radial-gradient(circle at top, #e7f6ec 0%, #f4f7f5 60%);
   --border: #dce4df;
   --border-strong: #c5d1ca;
   --text: #0f1f17;
@@ -9,17 +15,51 @@
   --primary: #15803d;
   --primary-hover: #166534;
   --primary-soft: #e7f6ec;
+  --primary-soft-hover: #d1f0dc;
   --primary-text: #14532d;
   --accent: #0284c7;
   --accent-soft: #e0f2fe;
+  --accent-text: #075985;
   --warn: #b45309;
   --warn-soft: #fef3c7;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
+  --danger-soft-hover: #fecaca;
   --shadow-sm: 0 1px 2px rgba(15, 31, 23, 0.05);
   --shadow-md: 0 4px 14px rgba(15, 31, 23, 0.07);
   --radius: 12px;
   --radius-sm: 8px;
+}
+
+[data-theme="dark"] {
+  --bg: #0c1410;
+  --surface: #131f19;
+  --surface-alt: #1a2921;
+  --topbar-bg: rgba(19, 31, 25, 0.96);
+  --result-bg: linear-gradient(180deg, #162a1f 0%, #131f19 100%);
+  --result-border: #254a35;
+  --weather-bg: linear-gradient(135deg, #131f19 0%, #172a20 100%);
+  --weather-border: #254a35;
+  --gate-bg: radial-gradient(circle at top, #163022 0%, #0c1410 60%);
+  --border: #24362c;
+  --border-strong: #324b3d;
+  --text: #e8f1ec;
+  --text-muted: #98b0a2;
+  --primary: #22c55e;
+  --primary-hover: #16a34a;
+  --primary-soft: #173324;
+  --primary-soft-hover: #1f4430;
+  --primary-text: #86efac;
+  --accent: #38bdf8;
+  --accent-soft: #132c3d;
+  --accent-text: #7dd3fc;
+  --warn: #fbbf24;
+  --warn-soft: #332611;
+  --danger: #f87171;
+  --danger-soft: #361919;
+  --danger-soft-hover: #4c2222;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -50,7 +90,7 @@ a:hover {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--topbar-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
@@ -79,14 +119,14 @@ a:hover {
 
 .home-quick-btn {
   background: var(--primary-soft);
-  border-color: #bbf7d0;
+  border-color: var(--result-border);
   color: var(--primary-text);
   font-weight: 700;
   text-decoration: none !important;
 }
 
 .home-quick-btn:hover {
-  background: #d1f0dc;
+  background: var(--primary-soft-hover);
   text-decoration: none !important;
 }
 
@@ -204,9 +244,66 @@ a:hover {
 .topbar-controls {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
   flex-wrap: wrap;
   justify-self: end;
+}
+
+.profile-wrap {
+  position: relative;
+}
+
+.profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-btn:hover {
+  border-color: var(--primary);
+  background: var(--surface-alt);
+}
+
+.profile-dropdown {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  width: 265px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  padding: 0.75rem;
+  display: none;
+  flex-direction: column;
+  gap: 0.65rem;
+  z-index: 85;
+}
+
+.profile-dropdown.open {
+  display: flex;
+}
+
+.profile-email-box {
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-email {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--text);
+  word-break: break-all;
 }
 
 @media (max-width: 900px) {
@@ -431,7 +528,7 @@ a:hover {
   font-size: 0.9rem;
   font-family: inherit;
   color: var(--text);
-  background: #fff;
+  background: var(--surface);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -505,7 +602,7 @@ a:hover {
 }
 
 .btn-soft:hover {
-  background: #d1f0dc;
+  background: var(--primary-soft-hover);
 }
 
 .btn-danger {
@@ -515,7 +612,7 @@ a:hover {
 }
 
 .btn-danger:hover {
-  background: #fecaca;
+  background: var(--danger-soft-hover);
 }
 
 .btn-sm {
@@ -565,10 +662,10 @@ a:hover {
   border: 1px solid var(--border);
 }
 
-.badge-green { background: var(--primary-soft); color: var(--primary-text); border-color: #bbf7d0; }
-.badge-blue { background: var(--accent-soft); color: #075985; border-color: #bae6fd; }
-.badge-amber { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
-.badge-red { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+.badge-green { background: var(--primary-soft); color: var(--primary-text); border-color: var(--result-border); }
+.badge-blue { background: var(--accent-soft); color: var(--accent-text); border-color: var(--border-strong); }
+.badge-amber { background: var(--warn-soft); color: var(--warn); border-color: var(--border-strong); }
+.badge-red { background: var(--danger-soft); color: var(--danger); border-color: var(--border-strong); }
 
 /* Tables */
 .table-wrap {
@@ -608,7 +705,7 @@ tbody tr:last-child td {
 }
 
 tbody tr:hover {
-  background: #fafdfb;
+  background: var(--surface-alt);
 }
 
 .num {
@@ -618,8 +715,8 @@ tbody tr:hover {
 
 /* Result Highlight Panel */
 .result-panel {
-  background: linear-gradient(180deg, #f1faf4 0%, #ffffff 100%);
-  border: 1px solid #bfe3cb;
+  background: var(--result-bg);
+  border: 1px solid var(--result-border);
   border-radius: var(--radius);
   padding: 1.15rem 1.25rem;
 }
@@ -927,7 +1024,7 @@ body:not(.turf-unlocked) main.page {
   display: grid;
   place-items: center;
   padding: 1.5rem 1rem;
-  background: radial-gradient(circle at top, #e7f6ec 0%, #f4f7f5 60%);
+  background: var(--gate-bg);
 }
 
 .auth-card {
@@ -985,8 +1082,8 @@ body:not(.turf-unlocked) main.page {
 
 /* Home Weather & Forecast */
 .weather-card {
-  background: linear-gradient(135deg, #ffffff 0%, #f1faf4 100%);
-  border-color: #cde6d6;
+  background: var(--weather-bg);
+  border-color: var(--weather-border);
 }
 
 .weather-main {
