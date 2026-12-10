@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Home — TurfOps Pro</title>
-  <link rel="stylesheet" href="../shared/styles.css?v=6" />
+  <link rel="stylesheet" href="../shared/styles.css?v=7" />
 </head>
 <body>
   <main class="page">
@@ -14,11 +14,13 @@
         <p class="page-subtitle">Update daily crew tasks, log shift notes, and view the turf calendar.</p>
       </div>
       <div class="row">
-        <a class="btn btn-soft" href="../seeding/index.html">Seed Calc</a>
-        <a class="btn btn-soft" href="../fertilizing/index.html">Fert Calc</a>
+        <a class="btn btn-soft" href="../calculator/index.html?mode=seeding">🌱🧪 Calculator</a>
+        <button type="button" class="btn btn-soft" id="home-report-btn">📊 Generate Report</button>
         <a class="btn btn-primary" href="../measurements/index.html">Measure Turf</a>
       </div>
     </div>
+
+    <div id="home-company-banner" style="margin-bottom:1.1rem;"></div>
 
     <section class="card weather-card" id="home-weather" style="margin-bottom:1.25rem;"></section>
 
@@ -59,6 +61,10 @@
                   <option value="low">Low</option>
                 </select>
               </div>
+              <div class="field">
+                <label for="todo-due">Due Date (Optional)</label>
+                <input type="date" id="todo-due" class="input" />
+              </div>
             </div>
           </form>
 
@@ -68,6 +74,7 @@
               <button type="button" data-filter="open">Open</button>
               <button type="button" data-filter="done">Done</button>
               <button type="button" data-filter="mine">My Tasks</button>
+              <button type="button" data-filter="overdue">Overdue</button>
             </div>
             <span class="small muted" id="todo-count-label"></span>
           </div>
@@ -152,10 +159,11 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="../shared/units.js?v=4"></script>
-  <script defer src="../shared/store.js?v=6"></script>
-  <script defer src="../shared/layout.js?v=6"></script>
+  <script defer src="../shared/store.js?v=7"></script>
+  <script defer src="../shared/layout.js?v=7"></script>
+  <script defer src="../shared/reports.js?v=1"></script>
   <script defer src="../shared/auth.js?v=1"></script>
   <script defer src="../home/weather.js?v=1"></script>
-  <script defer src="../home/home.js?v=4"></script>
+  <script defer src="../home/home.js?v=5"></script>
 </body>
 </html>

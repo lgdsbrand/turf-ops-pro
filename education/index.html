@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Info &amp; Education — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css?v=7" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">📚 Turf Info &amp; Education</h1>
+        <p class="page-subtitle">Fertilizer nutrient reference, amino acids guide, and turf disease/pest/weed problem solver.</p>
+      </div>
+      <div class="row">
+        <div class="segmented" id="edu-section-tabs">
+          <button type="button" data-sec="nutrients" class="active">Nutrient Table</button>
+          <button type="button" data-sec="aminos">Amino Acids</button>
+          <button type="button" data-sec="solver">Problem Solver</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Nutrient Reference Table -->
+    <section id="sec-nutrients" class="card stack">
+      <div class="card-header">
+        <h2 class="card-title">🧪 Turf Fertilizer Nutrient Reference Table</h2>
+        <div class="row">
+          <input type="search" id="nut-search" class="input" placeholder="Search nutrient, symbol, deficiency..." style="width:240px;" />
+          <select id="nut-cat" class="input" style="width:auto;">
+            <option value="all">All Categories</option>
+            <option value="Primary Macro">Primary Macronutrients (N-P-K)</option>
+            <option value="Secondary Macro">Secondary Macronutrients</option>
+            <option value="Micronutrient">Micronutrients</option>
+            <option value="Biostimulant">Carbon &amp; Biostimulants</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nutrient</th>
+              <th>Symbol</th>
+              <th>Category</th>
+              <th>What It Does / Helps With</th>
+              <th>Deficiency Signs</th>
+              <th>Application Tips</th>
+            </tr>
+          </thead>
+          <tbody id="nut-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. Amino Acids Guide -->
+    <section id="sec-aminos" class="card stack" style="display:none;">
+      <div class="card-header">
+        <h2 class="card-title">🧬 L-Amino Acids in Turf Fertilizers</h2>
+        <input type="search" id="amino-search" class="input" placeholder="Search amino acid or benefit..." style="width:260px;" />
+      </div>
+      <p class="small muted" style="margin:0;">
+        Amino acids act as building blocks for plant proteins, natural organic chelators for micronutrients (like Iron &amp; Manganese), and stress-recovery triggers without forcing excessive top-growth surge.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Amino Acid</th>
+              <th>Primary Turf Role</th>
+              <th>How It Helps Grass</th>
+            </tr>
+          </thead>
+          <tbody id="amino-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Disease / Pest / Weed Problem Solver -->
+    <section id="sec-solver" class="card stack" style="display:none;">
+      <div class="card-header">
+        <h2 class="card-title">🩺 Turf Problem Solver (Disease, Pests &amp; Weeds)</h2>
+        <div class="row">
+          <input type="search" id="solver-search" class="input" placeholder="Search symptom, weed, bug, fungus..." style="width:240px;" />
+          <select id="solver-cat" class="input" style="width:auto;">
+            <option value="all">All Issues</option>
+            <option value="Disease">Disease / Fungus</option>
+            <option value="Pest">Insects / Pests</option>
+            <option value="Weed">Weeds (Broadleaf &amp; Grassy)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="auth-alert warn">
+        Always verify product labels for turf species tolerance, state licensing/restrictions, and exact application rates before mixing or spraying.
+      </div>
+
+      <div id="solver-list" class="grid grid-2"></div>
+    </section>
+  </main>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="../shared/units.js?v=4"></script>
+  <script defer src="../shared/store.js?v=7"></script>
+  <script defer src="../shared/layout.js?v=7"></script>
+  <script defer src="../shared/auth.js?v=1"></script>
+  <script defer src="../education/education.js?v=1"></script>
+</body>
+</html>

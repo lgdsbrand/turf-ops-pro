@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Client Hub — TurfOps Pro</title>
-  <link rel="stylesheet" href="../shared/styles.css?v=6" />
+  <link rel="stylesheet" href="../shared/styles.css?v=7" />
 </head>
 <body>
   <main class="page">
@@ -45,6 +45,14 @@
           <div class="field">
             <label for="prop-address">Address / Location</label>
             <input type="text" id="prop-address" class="input" placeholder="e.g., 118 Maple St" />
+          </div>
+          <div class="field">
+            <label for="prop-phone">Contact Phone</label>
+            <input type="tel" id="prop-phone" class="input" placeholder="e.g., (555) 234-5678" />
+          </div>
+          <div class="field">
+            <label for="prop-email">Contact Email</label>
+            <input type="email" id="prop-email" class="input" placeholder="e.g., client@email.com" />
           </div>
           <div class="field">
             <label for="prop-service-type">Service Side</label>
@@ -159,9 +167,10 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="../shared/units.js?v=4"></script>
-  <script defer src="../shared/store.js?v=6"></script>
-  <script defer src="../shared/layout.js?v=6"></script>
+  <script defer src="../shared/store.js?v=7"></script>
+  <script defer src="../shared/layout.js?v=7"></script>
+  <script defer src="../shared/reports.js?v=1"></script>
   <script defer src="../shared/auth.js?v=1"></script>
-  <script defer src="../properties/properties.js?v=6"></script>
+  <script defer src="../properties/properties.js?v=7"></script>
 </body>
 </html>

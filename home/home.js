@@ -41,6 +41,51 @@
     document.getElementById('todo-assignee').innerHTML = crewOpts;
   }
 
+  function renderCompanyBanner() {
+    const el = document.getElementById('home-company-banner');
+    if (!el) return;
+    const data = store.load();
+    const cp = data.companyProfile || {};
+    const b = cp.budgets || {};
+    const totalBudget = (Number(b.fertilizer) || 0) + (Number(b.seed) || 0) + (Number(b.chemical) || 0) + (Number(b.labor) || 0) + (Number(b.equipment) || 0);
+    const propCount = (data.properties || []).length;
+
+    if (!cp.completed) {
+      el.innerHTML = `
+        <div class="card" style="border-left:4px solid var(--primary); padding:0.9rem 1.1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:700;">🏢 Complete Your Owner Company Profile</div>
+            <div class="small muted">Set your staff count, budget lines (fertilizer, seed, chemical, labor, equipment), profit goal, and business location. Active properties (${propCount}) are tracked automatically.</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="banner-open-profile">Complete Company Profile</button>
+        </div>
+      `;
+      const btn = document.getElementById('banner-open-profile');
+      if (btn) btn.addEventListener('click', function () {
+        if (layout.openCompanyProfileModal) layout.openCompanyProfileModal();
+      });
+      return;
+    }
+
+    el.innerHTML = `
+      <div class="card" style="padding:0.75rem 1.1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+        <div class="row" style="gap:1rem; flex-wrap:wrap;">
+          <strong>🏢 ${esc(cp.companyName || 'My Turf Company')}</strong>
+          <span class="badge badge-blue">📍 ${esc(cp.location || 'Location not set')}</span>
+          <span class="badge">👥 Staff: ${esc(String(cp.staffCount || 1))}</span>
+          <span class="badge badge-green">🏡 Properties: ${propCount}</span>
+          <span class="badge badge-amber">💰 Annual Budget: ${units.money(totalBudget)}</span>
+          <span class="badge badge-green">🎯 Profit Goal: ${units.money(cp.profitGoal || 0)}</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" id="banner-edit-profile">Edit Company Profile</button>
+      </div>
+    `;
+    const editBtn = document.getElementById('banner-edit-profile');
+    if (editBtn) editBtn.addEventListener('click', function () {
+      if (layout.openCompanyProfileModal) layout.openCompanyProfileModal();
+    });
+  }
+
   function renderKPIs() {
     const data = store.load();
     const today = store.todayISO(0);
@@ -82,7 +127,15 @@
     const propMap = {};
     data.properties.forEach(function (p) { propMap[p.id] = p.name; });
 
-    const dayTodos = data.todos.filter(function (t) { return t.date === selectedDate; });
+    const today = store.todayISO(0);
+    const dayTodos = todoFilter === 'overdue'
+      ? data.todos.filter(function (t) {
+          if (t.done) return false;
+          const targetDate = t.dueDate || t.date;
+          return targetDate && targetDate < today;
+        })
+      : data.todos.filter(function (t) { return t.date === selectedDate || t.dueDate === selectedDate; });
+
     const filtered = dayTodos.filter(function (t) {
       if (todoFilter === 'open') return !t.done;
       if (todoFilter === 'done') return t.done;
@@ -90,12 +143,21 @@
       return true;
     });
 
+    const overdueCount = data.todos.filter(function (t) {
+      if (t.done) return false;
+      const targetDate = t.dueDate || t.date;
+      return targetDate && targetDate < today;
+    }).length;
     document.getElementById('todo-count-label').textContent =
-      `${dayTodos.filter(function (t) { return t.done; }).length} of ${dayTodos.length} completed`;
+      todoFilter === 'overdue'
+        ? `${filtered.length} overdue tasks`
+        : `${dayTodos.filter(function (t) { return t.done; }).length} of ${dayTodos.length} completed` + (overdueCount ? ` • ${overdueCount} overdue` : '');
 
     const listEl = document.getElementById('todo-list');
     if (!filtered.length) {
-      listEl.innerHTML = `<div class="empty-state">No tasks matching this filter for <strong>${esc(selectedDate)}</strong>. Add a task above!</div>`;
+      listEl.innerHTML = todoFilter === 'overdue'
+        ? '<div class="empty-state">No overdue tasks. Everything is caught up!</div>'
+        : `<div class="empty-state">No tasks matching this filter for <strong>${esc(selectedDate)}</strong>. Add a task above!</div>`;
       return;
     }
 
@@ -105,6 +167,18 @@
         : (t.priority === 'low' ? '<span class="badge">Low</span>' : '');
       const propBadge = t.propertyId && propMap[t.propertyId]
         ? `<span class="badge badge-green">${esc(propMap[t.propertyId])}</span>` : '';
+      let dueBadge = '';
+      if (t.dueDate) {
+        if (!t.done && t.dueDate < today) {
+          dueBadge = `<span class="badge badge-red">Overdue (Due ${esc(t.dueDate)})</span>`;
+        } else if (!t.done && t.dueDate === today) {
+          dueBadge = `<span class="badge badge-amber">Due Today</span>`;
+        } else {
+          dueBadge = `<span class="badge">Due ${esc(t.dueDate)}</span>`;
+        }
+      } else if (!t.done && t.date && t.date < today) {
+        dueBadge = `<span class="badge badge-amber">From ${esc(t.date)}</span>`;
+      }
       const doneMeta = t.done && t.completedBy
         ? `<span class="badge badge-blue">✓ ${esc(t.completedBy)} (${esc(t.completedAt || '')})</span>` : '';
       const noteLine = t.notes
@@ -119,6 +193,7 @@
             <div class="todo-meta">
               <span>Assigned: <strong>${esc(t.assignedTo || 'Anyone')}</strong></span>
               ${priorityBadge}
+              ${dueBadge}
               ${propBadge}
               ${doneMeta}
             </div>
@@ -265,6 +340,7 @@
   }
 
   function renderAll() {
+    renderCompanyBanner();
     renderKPIs();
     renderTodos();
     renderUpdates();
@@ -285,6 +361,13 @@
     document.getElementById('todo-date').value = selectedDate;
     populateDropdowns();
     renderAll();
+
+    const reportBtn = document.getElementById('home-report-btn');
+    if (reportBtn) {
+      reportBtn.addEventListener('click', function () {
+        if (window.TurfReports) window.TurfReports.openReportModal({ preset: 'daily' });
+      });
+    }
 
     window.addEventListener('turfops:synced', function () {
       populateDropdowns();
@@ -344,10 +427,12 @@
       const titleInput = document.getElementById('todo-title');
       const title = titleInput.value.trim();
       if (!title) return;
+      const dueDate = document.getElementById('todo-due') ? document.getElementById('todo-due').value : '';
       store.update(function (d) {
         d.todos.unshift({
           id: store.uid('todo'),
           date: selectedDate,
+          dueDate: dueDate || '',
           title: title,
           propertyId: document.getElementById('todo-property').value,
           priority: document.getElementById('todo-priority').value,
@@ -360,6 +445,7 @@
           createdAt: store.todayISO(0)
         });
       });
+      if (document.getElementById('todo-due')) document.getElementById('todo-due').value = '';
       titleInput.value = '';
       layout.toast('Task added to daily list.');
       renderAll();

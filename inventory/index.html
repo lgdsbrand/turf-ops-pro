@@ -4,22 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Inventory — TurfOps Pro</title>
-  <link rel="stylesheet" href="../shared/styles.css?v=6" />
+  <link rel="stylesheet" href="../shared/styles.css?v=7" />
 </head>
 <body>
   <main class="page">
     <div class="page-header">
       <div>
         <h1 class="page-title">📦 Fertilizer, Seed &amp; Chemical Inventory</h1>
-        <p class="page-subtitle">Add products, default application rates, and package costs at the top; manage stock in the table below.</p>
+        <p class="page-subtitle">Add products, default application rates, and package costs at the top; track your budget and stock below.</p>
       </div>
       <div class="row">
-        <a class="btn btn-soft" href="../fertilizing/index.html">Fert Calc</a>
-        <a class="btn btn-soft" href="../seeding/index.html">Seed Calc</a>
+        <a class="btn btn-soft" href="../calculator/index.html">🌱🧪 Calculator</a>
+        <button type="button" class="btn btn-primary" id="inv-report-btn">📊 Usage &amp; Stock Report</button>
       </div>
     </div>
 
     <section class="grid grid-3" id="inv-kpis" style="margin-bottom:1.25rem;"></section>
+
+    <section class="card" id="inv-budget-card" style="margin-bottom:1.25rem;"></section>
 
     <!-- Top Add/Edit Product Form -->
     <section class="card" style="margin-bottom:1.25rem;">
@@ -153,9 +155,9 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="../shared/units.js?v=4"></script>
-  <script defer src="../shared/store.js?v=6"></script>
-  <script defer src="../shared/layout.js?v=6"></script>
+  <script defer src="../shared/store.js?v=7"></script>
+  <script defer src="../shared/layout.js?v=7"></script>
   <script defer src="../shared/auth.js?v=1"></script>
-  <script defer src="../inventory/inventory.js?v=4"></script>
+  <script defer src="../inventory/inventory.js?v=5"></script>
 </body>
 </html>

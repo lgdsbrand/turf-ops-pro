@@ -3,13 +3,14 @@
 
   const TABS = [
     { key: 'home', label: 'Home', icon: '🏠', href: '../home/index.html' },
-    { key: 'seeding', label: 'Seeding', icon: '🌱', href: '../seeding/index.html' },
-    { key: 'fertilizing', label: 'Fertilizing', icon: '🧪', href: '../fertilizing/index.html' },
+    { key: 'calculator', label: 'Calculator', icon: '🌱🧪', href: '../calculator/index.html' },
+    { key: 'conversion', label: 'Conversion', icon: '⚖️', href: '../conversion/index.html' },
     { key: 'measurements', label: 'Measurements', icon: '📐', href: '../measurements/index.html' },
     { key: 'inventory', label: 'Inventory', icon: '📦', href: '../inventory/index.html' },
     { key: 'calendar', label: 'Calendar', icon: '📅', href: '../calendar/index.html' },
     { key: 'records', label: 'Records', icon: '📋', href: '../records/index.html' },
-    { key: 'properties', label: 'Client Hub', icon: '🏞️', href: '../properties/index.html' }
+    { key: 'properties', label: 'Client Hub', icon: '🏞️', href: '../properties/index.html' },
+    { key: 'education', label: 'Info & Education', icon: '📚', href: '../education/index.html' }
   ];
 
   const THEME_KEY = 'turfops_theme_v1';
@@ -130,6 +131,125 @@
     backdrop.classList.add('open');
   }
 
+  function openCompanyProfileModal() {
+    const store = global.TurfStore;
+    const data = store.load();
+    const cp = data.companyProfile || {};
+    const budgets = cp.budgets || {};
+    const propCount = (data.properties || []).length;
+    const totalSqFt = (data.properties || []).reduce(function (s, p) { return s + (Number(p.netSqFt) || 0); }, 0);
+
+    let backdrop = document.getElementById('company-profile-modal');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'company-profile-modal';
+      backdrop.className = 'modal-backdrop';
+      document.body.appendChild(backdrop);
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop) backdrop.classList.remove('open');
+      });
+    }
+
+    backdrop.innerHTML = `
+      <div class="modal">
+        <div class="card-header">
+          <h3 class="card-title">🏢 Owner Company Profile</h3>
+          <button type="button" class="btn btn-sm" id="cp-close-btn">Close</button>
+        </div>
+        <form id="cp-form" class="stack">
+          <div class="form-grid">
+            <div class="field">
+              <label for="cp-name">Company Name</label>
+              <input type="text" id="cp-name" class="input" value="${escapeHtml(cp.companyName || '')}" placeholder="e.g., GreenLine Turf Management" />
+            </div>
+            <div class="field">
+              <label for="cp-location">Location (City / State)</label>
+              <input type="text" id="cp-location" class="input" value="${escapeHtml(cp.location || '')}" placeholder="e.g., Columbus, OH" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="cp-staff"># of Staff Members</label>
+              <input type="number" id="cp-staff" class="input" min="1" step="1" value="${Number(cp.staffCount || 1)}" />
+            </div>
+            <div class="field">
+              <label for="cp-profit">Annual Profit Goal ($)</label>
+              <input type="number" id="cp-profit" class="input" min="0" step="100" value="${Number(cp.profitGoal || 0)}" />
+            </div>
+            <div class="field">
+              <label>Tracked Properties (Auto)</label>
+              <input type="text" class="input" value="${propCount} properties (${Math.round(totalSqFt).toLocaleString()} sq ft)" readonly style="background:var(--surface-alt);" />
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--border); padding-top:0.7rem;">
+            <div class="small" style="font-weight:800; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.5rem;">Annual Budget Lines ($)</div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cp-b-fert">Fertilizer Budget ($)</label>
+                <input type="number" id="cp-b-fert" class="input" min="0" step="50" value="${Number(budgets.fertilizer || 0)}" />
+              </div>
+              <div class="field">
+                <label for="cp-b-seed">Seed Budget ($)</label>
+                <input type="number" id="cp-b-seed" class="input" min="0" step="50" value="${Number(budgets.seed || 0)}" />
+              </div>
+              <div class="field">
+                <label for="cp-b-chem">Weed / Pest Chemical Budget ($)</label>
+                <input type="number" id="cp-b-chem" class="input" min="0" step="50" value="${Number(budgets.chemical || 0)}" />
+              </div>
+              <div class="field">
+                <label for="cp-b-equip">Equipment / Fuel Budget ($)</label>
+                <input type="number" id="cp-b-equip" class="input" min="0" step="50" value="${Number(budgets.equipment || 0)}" />
+              </div>
+              <div class="field">
+                <label for="cp-b-labor">Staff / Payroll Budget ($)</label>
+                <input type="number" id="cp-b-labor" class="input" min="0" step="100" value="${Number(budgets.labor || 0)}" />
+              </div>
+              <div class="field">
+                <label for="cp-b-other">Other Overhead Budget ($)</label>
+                <input type="number" id="cp-b-other" class="input" min="0" step="50" value="${Number(budgets.other || 0)}" />
+              </div>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content:flex-end; margin-top:0.4rem;">
+            <button type="submit" class="btn btn-primary">Save Company Profile</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    backdrop.querySelector('#cp-close-btn').addEventListener('click', function () {
+      backdrop.classList.remove('open');
+    });
+    backdrop.querySelector('#cp-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      store.update(function (d) {
+        d.companyProfile = {
+          companyName: backdrop.querySelector('#cp-name').value.trim(),
+          location: backdrop.querySelector('#cp-location').value.trim(),
+          staffCount: Math.max(1, parseInt(backdrop.querySelector('#cp-staff').value, 10) || 1),
+          profitGoal: Math.max(0, Number(backdrop.querySelector('#cp-profit').value) || 0),
+          budgets: {
+            fertilizer: Math.max(0, Number(backdrop.querySelector('#cp-b-fert').value) || 0),
+            seed: Math.max(0, Number(backdrop.querySelector('#cp-b-seed').value) || 0),
+            chemical: Math.max(0, Number(backdrop.querySelector('#cp-b-chem').value) || 0),
+            equipment: Math.max(0, Number(backdrop.querySelector('#cp-b-equip').value) || 0),
+            labor: Math.max(0, Number(backdrop.querySelector('#cp-b-labor').value) || 0),
+            other: Math.max(0, Number(backdrop.querySelector('#cp-b-other').value) || 0)
+          },
+          completed: true
+        };
+      });
+      backdrop.classList.remove('open');
+      toast('Company profile saved!');
+      global.dispatchEvent(new CustomEvent('turfops:synced'));
+    });
+
+    backdrop.classList.add('open');
+  }
+
   function init(activeTabKey, onCrewChange) {
     const store = global.TurfStore;
     const data = store.load();
@@ -204,6 +324,7 @@
                   </select>
                 </div>
 
+                <button type="button" class="btn btn-sm btn-soft" id="global-company-btn" style="width:100%;">🏢 Company Profile</button>
                 <button type="button" class="btn btn-sm" id="global-backup-btn" style="width:100%;">Backup / Sync</button>
                 <button type="button" class="btn btn-sm btn-danger" id="global-signout-btn" style="width:100%; display:none;">Sign Out</button>
               </div>
@@ -293,6 +414,11 @@
       if (typeof onCrewChange === 'function') onCrewChange(crewSelect.value);
     });
 
+    header.querySelector('#global-company-btn').addEventListener('click', function () {
+      closeMenus();
+      openCompanyProfileModal();
+    });
+
     header.querySelector('#global-backup-btn').addEventListener('click', function () {
       closeMenus();
       openBackupModal();
@@ -343,6 +469,7 @@
     init,
     toast,
     escapeHtml,
-    setAccountInfo
+    setAccountInfo,
+    openCompanyProfileModal
   };
 })(window);

@@ -112,12 +112,20 @@
            </div>`
         : '';
 
+      const contactParts = [];
+      if (p.phone) contactParts.push(`<a href="tel:${esc(p.phone)}" style="color:inherit; text-decoration:underline;">📞 ${esc(p.phone)}</a>`);
+      if (p.email) contactParts.push(`<a href="mailto:${esc(p.email)}" style="color:inherit; text-decoration:underline;">✉ ${esc(p.email)}</a>`);
+      const contactHtml = contactParts.length
+        ? `<div class="small muted" style="margin-top:0.15rem;">${contactParts.join(' • ')}</div>`
+        : '';
+
       return `
         <div class="card" style="background:var(--surface-alt);">
           <div class="card-header" style="margin-bottom:0.5rem;">
             <div>
               <h3 class="card-title">${esc(p.name)}</h3>
               <div class="small muted">${esc(p.client || 'No client name')} ${p.address ? '• ' + esc(p.address) : ''}</div>
+              ${contactHtml}
             </div>
             <div class="row" style="gap:0.3rem;">
               ${serviceBadges.join('')}
@@ -140,8 +148,8 @@
 
           <div class="row" style="margin-top:0.75rem;">
             <a class="btn btn-sm btn-soft" href="../measurements/index.html?propertyId=${encodeURIComponent(p.id)}">Measure</a>
-            <a class="btn btn-sm btn-soft" href="../seeding/index.html?propertyId=${encodeURIComponent(p.id)}">Seed</a>
-            <a class="btn btn-sm btn-soft" href="../fertilizing/index.html?propertyId=${encodeURIComponent(p.id)}">Fert</a>
+            <a class="btn btn-sm btn-soft" href="../calculator/index.html?propertyId=${encodeURIComponent(p.id)}">🌱🧪 Calc</a>
+            <button type="button" class="btn btn-sm btn-soft prop-history-btn" data-id="${esc(p.id)}">📜 App History</button>
             <a class="btn btn-sm" href="../records/index.html?propertyId=${encodeURIComponent(p.id)}">📋 Records</a>
             <button type="button" class="btn btn-sm prop-edit-btn" data-id="${esc(p.id)}">Edit</button>
             <button type="button" class="btn btn-sm btn-danger prop-del-btn" data-id="${esc(p.id)}">Delete</button>
@@ -151,11 +159,89 @@
     }).join('');
   }
 
+  function openHistoryModal(p) {
+    const data = store.load();
+    const recs = (data.records || []).filter(function (r) { return r.propertyId === p.id; })
+      .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+    const events = (data.calendarEvents || []).filter(function (ev) { return ev.propertyId === p.id; })
+      .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+
+    const totalCost = recs.reduce(function (s, r) { return s + (Number(r.cost) || 0); }, 0);
+    const paidCost = recs.reduce(function (s, r) { return s + (r.paid ? (Number(r.cost) || 0) : 0); }, 0);
+    const unpaidCost = totalCost - paidCost;
+
+    const rowsHtml = recs.map(function (r) {
+      const wx = [r.weatherTemp ? r.weatherTemp + '°F' : '', r.weatherWind || '', r.propertyConditions || ''].filter(Boolean).join(' • ');
+      return `<tr>
+        <td>${esc(r.date || '—')}</td>
+        <td><span class="badge">${esc(r.type || 'app')}</span></td>
+        <td><strong>${esc(r.productName || '—')}</strong>${r.notes ? `<div class="small muted">${esc(r.notes)}</div>` : ''}</td>
+        <td>${esc(r.rateText || r.rateDisplay || '—')}<br><span class="small muted">${esc(r.totalAppliedText || r.totalProductDisplay || '')}</span></td>
+        <td>${wx ? `<span class="small">${esc(wx)}</span>` : '<span class="small muted">—</span>'}</td>
+        <td>${u.money(r.cost || 0)}</td>
+        <td><span class="badge ${r.paid ? 'badge-green' : 'badge-amber'}">${r.paid ? 'Paid' : 'Unpaid'}</span></td>
+      </tr>`;
+    }).join('');
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal" style="max-width:780px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:0.75rem;">
+          <div>
+            <h3 style="margin:0;">📜 Application History — ${esc(p.name)}</h3>
+            <div class="small muted">${esc(p.client || 'No contact')} ${p.phone ? '• ' + esc(p.phone) : ''} ${p.email ? '• ' + esc(p.email) : ''}</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="hist-close">✕</button>
+        </div>
+
+        <div class="grid grid-3" style="margin-bottom:0.9rem;">
+          <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.6rem;">
+            <div class="small muted">Logged Applications</div>
+            <div style="font-size:1.15rem; font-weight:700;">${recs.length} <span class="small muted">(${events.length} cal visits)</span></div>
+          </div>
+          <div style="background:var(--primary-soft); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.6rem;">
+            <div class="small muted">Paid Value</div>
+            <div style="font-size:1.15rem; font-weight:700;">${u.money(paidCost)}</div>
+          </div>
+          <div style="background:var(--warn-soft); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.6rem;">
+            <div class="small muted">Unpaid / Open</div>
+            <div style="font-size:1.15rem; font-weight:700;">${u.money(unpaidCost)}</div>
+          </div>
+        </div>
+
+        ${rowsHtml
+          ? `<div class="table-wrap" style="max-height:320px; overflow-y:auto;"><table><thead><tr><th>Date</th><th>Type</th><th>Product</th><th>Rate / Total</th><th>Weather &amp; Site</th><th>Cost</th><th>Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+          : '<div class="empty-state">No applications recorded for this client yet. Use the Calculator or Records tab to log one.</div>'}
+
+        <div class="row" style="justify-content:space-between; margin-top:0.9rem;">
+          <div class="row">
+            <a class="btn btn-soft btn-sm" href="../records/index.html?propertyId=${encodeURIComponent(p.id)}">Open in Records</a>
+            <button type="button" class="btn btn-primary btn-sm" id="hist-report-btn">📊 Generate Client Report</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="hist-close-bottom">Close</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const repBtn = backdrop.querySelector('#hist-report-btn');
+    if (repBtn) repBtn.addEventListener('click', function () {
+      backdrop.remove();
+      if (window.TurfReports) window.TurfReports.openReportModal({ propertyId: p.id, preset: 'yearly' });
+    });
+    backdrop.querySelector('#hist-close').addEventListener('click', function () { backdrop.remove(); });
+    backdrop.querySelector('#hist-close-bottom').addEventListener('click', function () { backdrop.remove(); });
+    backdrop.addEventListener('click', function (e) { if (e.target === backdrop) backdrop.remove(); });
+  }
+
   function clearForm() {
     document.getElementById('prop-id').value = '';
     document.getElementById('prop-name').value = '';
     document.getElementById('prop-client').value = '';
     document.getElementById('prop-address').value = '';
+    document.getElementById('prop-phone').value = '';
+    document.getElementById('prop-email').value = '';
     document.getElementById('prop-service-type').value = hubFilter;
     document.getElementById('prop-lawn-freq').value = 'Weekly';
     document.getElementById('prop-lawn-pay').value = 'Check';
@@ -211,6 +297,8 @@
         name: document.getElementById('prop-name').value.trim(),
         client: document.getElementById('prop-client').value.trim(),
         address: document.getElementById('prop-address').value.trim(),
+        phone: document.getElementById('prop-phone').value.trim(),
+        email: document.getElementById('prop-email').value.trim(),
         serviceType: serviceType,
         lawnFreq: document.getElementById('prop-lawn-freq').value,
         lawnPay: document.getElementById('prop-lawn-pay').value,
@@ -231,15 +319,21 @@
     });
 
     document.getElementById('prop-list').addEventListener('click', function (e) {
+      const histBtn = e.target.closest('.prop-history-btn');
       const editBtn = e.target.closest('.prop-edit-btn');
       const delBtn = e.target.closest('.prop-del-btn');
-      if (editBtn) {
+      if (histBtn) {
+        const p = store.getProperties().find(function (x) { return x.id === histBtn.dataset.id; });
+        if (p) openHistoryModal(p);
+      } else if (editBtn) {
         const p = store.getProperties().find(function (x) { return x.id === editBtn.dataset.id; });
         if (!p) return;
         document.getElementById('prop-id').value = p.id;
         document.getElementById('prop-name').value = p.name;
         document.getElementById('prop-client').value = p.client || '';
         document.getElementById('prop-address').value = p.address || '';
+        document.getElementById('prop-phone').value = p.phone || '';
+        document.getElementById('prop-email').value = p.email || '';
         document.getElementById('prop-service-type').value = p.serviceType || 'both';
         document.getElementById('prop-lawn-freq').value = p.lawnFreq || 'Weekly';
         document.getElementById('prop-lawn-pay').value = p.lawnPay || 'Check';

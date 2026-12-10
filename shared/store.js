@@ -28,6 +28,23 @@
       theme: 'light',
       weatherLocation: null,
       weatherUnit: 'F',
+      companyProfile: {
+        companyName: '',
+        location: '',
+        staffCount: 1,
+        profitGoal: 0,
+        budgets: {
+          fertilizer: 0,
+          seed: 0,
+          chemical: 0,
+          equipment: 0,
+          labor: 0,
+          other: 0
+        },
+        completed: false
+      },
+      programs: [],
+      inventoryUsage: [],
       properties: [],
       inventory: [],
       todos: [],
@@ -177,11 +194,26 @@
     });
   }
 
-  function adjustInventoryQty(id, delta) {
+  function adjustInventoryQty(id, delta, sourceLabel) {
     update(function (d) {
       const item = d.inventory.find(function (i) { return i.id === id; });
       if (item) {
         item.quantity = Math.max(0, Number(((Number(item.quantity) || 0) + delta).toFixed(2)));
+        if (delta < 0) {
+          if (!Array.isArray(d.inventoryUsage)) d.inventoryUsage = [];
+          const usedQty = Math.abs(Number(delta));
+          d.inventoryUsage.unshift({
+            id: uid('use'),
+            date: todayISO(0),
+            itemId: item.id,
+            itemName: item.name,
+            category: item.category || '',
+            packageUnit: item.packageUnit || '',
+            qtyUsed: Number(usedQty.toFixed(2)),
+            cost: Number((usedQty * (Number(item.costPerUnit) || 0)).toFixed(2)),
+            source: sourceLabel || 'Manual adjustment'
+          });
+        }
       }
     });
   }
@@ -192,11 +224,37 @@
       saved = Object.assign({
         id: uid('rec'),
         date: todayISO(0),
-        crewMember: d.activeCrewMember || 'Tyler'
+        paid: false,
+        crewMember: d.activeCrewMember || 'Owner'
       }, rec);
       d.records.unshift(saved);
     });
     return saved;
+  }
+
+  function updateRecord(id, patch) {
+    update(function (d) {
+      const r = d.records.find(function (x) { return x.id === id; });
+      if (r) Object.assign(r, patch);
+    });
+  }
+
+  function upsertProgram(prog) {
+    let saved;
+    update(function (d) {
+      if (!Array.isArray(d.programs)) d.programs = [];
+      const idx = d.programs.findIndex(function (p) { return p.id === prog.id; });
+      saved = Object.assign({ id: prog.id || uid('prog'), updatedAt: todayISO(0) }, prog, { updatedAt: todayISO(0) });
+      if (idx >= 0) d.programs[idx] = saved;
+      else d.programs.unshift(saved);
+    });
+    return saved;
+  }
+
+  function deleteProgram(id) {
+    update(function (d) {
+      d.programs = (d.programs || []).filter(function (p) { return p.id !== id; });
+    });
   }
 
   function deleteRecord(id) {
@@ -270,7 +328,10 @@
     deleteInventory,
     adjustInventoryQty,
     addRecord,
+    updateRecord,
     deleteRecord,
+    upsertProgram,
+    deleteProgram,
     addCalendarEvent,
     updateCalendarEvent,
     deleteCalendarEvent,

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌱🧪 Calculator — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css?v=7" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">🌱🧪 Seeding &amp; Fertilizing Calculator</h1>
+        <p class="page-subtitle">Unified calculator for grass seeding, granular fertilizers, and liquid spray tank mixes.</p>
+      </div>
+      <div class="row">
+        <div class="segmented" id="calc-mode-tabs">
+          <button type="button" data-mode="seeding" class="active">🌱 Seeding</button>
+          <button type="button" data-mode="granular">🧪 Granular Fert</button>
+          <button type="button" data-mode="liquid">🧪 Liquid Fert &amp; Tank</button>
+        </div>
+        <a class="btn btn-soft" href="../conversion/index.html">⚖️ Conversions</a>
+        <a class="btn" href="../measurements/index.html">📐 Measure Turf</a>
+      </div>
+    </div>
+
+    <section class="grid grid-sidebar">
+      <!-- Left: Shared + Mode Inputs -->
+      <div class="card stack">
+        <div class="card-header">
+          <h2 class="card-title" id="calc-form-title">Seeding Parameters</h2>
+          <button type="button" class="btn btn-sm" id="calc-reset-btn">Reset</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="calc-property">Load Net Area from Client</label>
+            <select id="calc-property" class="input"></select>
+          </div>
+          <div class="field">
+            <label for="calc-inv">Load Product from Inventory</label>
+            <select id="calc-inv" class="input"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="calc-area">Turf Area Measurement</label>
+          <div class="input-group">
+            <input type="number" id="calc-area" class="input" min="0" step="any" value="10000" />
+            <select id="calc-area-unit" class="input unit-select">
+              <option value="sqft">sq ft</option>
+              <option value="msqft">1,000 sq ft</option>
+              <option value="acre">acres</option>
+              <option value="sqyd">sq yd</option>
+              <option value="sqm">sq m</option>
+              <option value="ha">hectares</option>
+            </select>
+          </div>
+          <span class="small muted" id="calc-area-equiv"></span>
+        </div>
+
+        <!-- Seeding Fields -->
+        <div id="seeding-fields" class="stack">
+          <div class="form-grid">
+            <div class="field">
+              <label for="seed-preset">Grass Species / Seeding Preset</label>
+              <select id="seed-preset" class="input">
+                <option value="custom">Custom Rate</option>
+                <option value="fescue_over">Tall Fescue — Overseeding (5 lbs/1,000)</option>
+                <option value="fescue_new">Tall Fescue — New Lawn (9 lbs/1,000)</option>
+                <option value="rye_over">Perennial Ryegrass — Overseeding (4 lbs/1,000)</option>
+                <option value="rye_new">Perennial Ryegrass — New Lawn (8 lbs/1,000)</option>
+                <option value="kbg_over">Kentucky Bluegrass — Overseeding (1.5 lbs/1,000)</option>
+                <option value="kbg_new">Kentucky Bluegrass — New Lawn (3 lbs/1,000)</option>
+                <option value="fine_over">Fine Fescue — Overseeding (3 lbs/1,000)</option>
+                <option value="bermuda_new">Bermudagrass (Hulled) — New (2 lbs/1,000)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="seed-rate">Seeding Rate</label>
+              <div class="input-group">
+                <input type="number" id="seed-rate" class="input" min="0" step="any" value="5" />
+                <select id="seed-rate-unit" class="input unit-select">
+                  <option value="lbs_1000">lbs / 1,000 sq ft</option>
+                  <option value="oz_1000">oz / 1,000 sq ft</option>
+                  <option value="lbs_acre">lbs / acre</option>
+                  <option value="kg_100sqm">kg / 100 sq m</option>
+                  <option value="kg_ha">kg / hectare</option>
+                  <option value="g_sqm">g / sq m</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="seed-out-unit">Display Weight In</label>
+              <select id="seed-out-unit" class="input">
+                <option value="lbs">Pounds (lbs)</option>
+                <option value="oz">Ounces (oz)</option>
+                <option value="kg">Kilograms (kg)</option>
+                <option value="g">Grams (g)</option>
+                <option value="ton">US Tons</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="seed-bag-size">Bag Weight</label>
+              <div class="input-group">
+                <input type="number" id="seed-bag-size" class="input" min="0.1" step="any" value="50" />
+                <select id="seed-bag-unit" class="input unit-select">
+                  <option value="lbs">lbs / bag</option>
+                  <option value="kg">kg / bag</option>
+                  <option value="oz">oz / bag</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="seed-bag-cost">Cost per Bag ($)</label>
+              <input type="number" id="seed-bag-cost" class="input" min="0" step="0.01" value="135" />
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--border); padding-top:0.75rem;">
+            <label class="row" style="cursor:pointer; font-weight:600; font-size:0.88rem; margin-bottom:0.55rem;">
+              <input type="checkbox" id="seed-pls-toggle" />
+              Adjust bulk seed weight for Pure Live Seed (PLS) Purity &amp; Germination %
+            </label>
+            <div class="form-grid" id="seed-pls-fields" style="display:none;">
+              <div class="field">
+                <label for="seed-purity">Purity (%)</label>
+                <input type="number" id="seed-purity" class="input" min="1" max="100" step="0.1" value="98" />
+              </div>
+              <div class="field">
+                <label for="seed-germ">Germination (%)</label>
+                <input type="number" id="seed-germ" class="input" min="1" max="100" step="0.1" value="90" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Shared NPK for Fertilizer modes -->
+        <div id="fert-npk-fields" class="form-grid" style="display:none;">
+          <div class="field">
+            <label for="fert-n">Nitrogen (N %)</label>
+            <input type="number" id="fert-n" class="input" min="0" max="100" step="0.1" value="24" />
+          </div>
+          <div class="field">
+            <label for="fert-p">Phosphate (P₂O₅ %)</label>
+            <input type="number" id="fert-p" class="input" min="0" max="100" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="fert-k">Potash (K₂O %)</label>
+            <input type="number" id="fert-k" class="input" min="0" max="100" step="0.1" value="11" />
+          </div>
+        </div>
+
+        <!-- Granular Fertilizer Fields -->
+        <div id="granular-fields" class="stack" style="display:none;">
+          <div class="form-grid">
+            <div class="field">
+              <label for="gran-calc-by">Calculate By</label>
+              <select id="gran-calc-by" class="input">
+                <option value="target_n">Target Nitrogen Rate (lbs N)</option>
+                <option value="product_rate">Direct Product Application Rate</option>
+              </select>
+            </div>
+            <div class="field" id="gran-target-n-wrap">
+              <label for="gran-n-rate">Target Nitrogen Rate</label>
+              <div class="input-group">
+                <input type="number" id="gran-n-rate" class="input" min="0" step="0.05" value="0.75" />
+                <select id="gran-n-unit" class="input unit-select">
+                  <option value="lbs_1000">lbs N / 1,000 sq ft</option>
+                  <option value="lbs_acre">lbs N / acre</option>
+                  <option value="kg_100sqm">kg N / 100 sq m</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" id="gran-prod-rate-wrap" style="display:none;">
+              <label for="gran-prod-rate">Product Application Rate</label>
+              <div class="input-group">
+                <input type="number" id="gran-prod-rate" class="input" min="0" step="0.1" value="3.1" />
+                <select id="gran-prod-rate-unit" class="input unit-select">
+                  <option value="lbs_1000">lbs / 1,000 sq ft</option>
+                  <option value="oz_1000">oz / 1,000 sq ft</option>
+                  <option value="lbs_acre">lbs / acre</option>
+                  <option value="kg_100sqm">kg / 100 sq m</option>
+                  <option value="kg_ha">kg / hectare</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="gran-out-unit">Display Output Weight In</label>
+              <select id="gran-out-unit" class="input">
+                <option value="lbs">Pounds (lbs)</option>
+                <option value="oz">Ounces (oz)</option>
+                <option value="kg">Kilograms (kg)</option>
+                <option value="g">Grams (g)</option>
+                <option value="ton">US Tons</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="gran-bag-size">Bag Weight</label>
+              <div class="input-group">
+                <input type="number" id="gran-bag-size" class="input" min="0.1" step="any" value="50" />
+                <select id="gran-bag-unit" class="input unit-select">
+                  <option value="lbs">lbs / bag</option>
+                  <option value="kg">kg / bag</option>
+                  <option value="oz">oz / bag</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="gran-bag-cost">Cost per Bag ($)</label>
+              <input type="number" id="gran-bag-cost" class="input" min="0" step="0.01" value="34.50" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Liquid Fertilizer Fields -->
+        <div id="liquid-fields" class="stack" style="display:none;">
+          <div class="form-grid">
+            <div class="field">
+              <label for="liq-calc-by">Calculate By</label>
+              <select id="liq-calc-by" class="input">
+                <option value="product_rate">Direct Liquid Product Rate</option>
+                <option value="target_n">Target Nitrogen Rate (via Density)</option>
+              </select>
+            </div>
+            <div class="field" id="liq-prod-rate-wrap">
+              <label for="liq-prod-rate">Liquid Application Rate</label>
+              <div class="input-group">
+                <input type="number" id="liq-prod-rate" class="input" min="0" step="0.1" value="6" />
+                <select id="liq-prod-rate-unit" class="input unit-select">
+                  <option value="floz_1000">fl oz / 1,000 sq ft</option>
+                  <option value="pt_acre">pints / acre</option>
+                  <option value="qt_acre">quarts / acre</option>
+                  <option value="gal_acre">gal / acre</option>
+                  <option value="mL_100sqm">mL / 100 sq m</option>
+                  <option value="L_ha">L / hectare</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" id="liq-target-n-wrap" style="display:none;">
+              <label for="liq-n-rate">Target Nitrogen Rate</label>
+              <div class="input-group">
+                <input type="number" id="liq-n-rate" class="input" min="0" step="0.05" value="0.25" />
+                <select id="liq-n-unit" class="input unit-select">
+                  <option value="lbs_1000">lbs N / 1,000 sq ft</option>
+                  <option value="lbs_acre">lbs N / acre</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="liq-density">Liquid Weight / Density</label>
+              <div class="input-group">
+                <input type="number" id="liq-density" class="input" min="1" step="0.1" value="10.6" />
+                <select id="liq-density-unit" class="input unit-select">
+                  <option value="lbs_gal">lbs / gal</option>
+                  <option value="kg_L">kg / L</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="liq-out-unit">Display Liquid Volume In</label>
+              <select id="liq-out-unit" class="input">
+                <option value="floz">Fluid Ounces (fl oz)</option>
+                <option value="cup">Cups</option>
+                <option value="pt">Pints (pt)</option>
+                <option value="qt">Quarts (qt)</option>
+                <option value="gal">Gallons (gal)</option>
+                <option value="mL">Milliliters (mL)</option>
+                <option value="L">Liters (L)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="liq-jug-size">Jug / Container Size</label>
+              <div class="input-group">
+                <input type="number" id="liq-jug-size" class="input" min="0.1" step="any" value="2.5" />
+                <select id="liq-jug-unit" class="input unit-select">
+                  <option value="gal">gal / jug</option>
+                  <option value="qt">qt / jug</option>
+                  <option value="floz">fl oz / jug</option>
+                  <option value="L">L / jug</option>
+                  <option value="mL">mL / jug</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="liq-jug-cost">Cost per Container ($)</label>
+              <input type="number" id="liq-jug-cost" class="input" min="0" step="0.01" value="58.00" />
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--border); padding-top:0.75rem;" class="form-grid">
+            <div class="field">
+              <label for="liq-carrier-rate">Carrier Spray Volume</label>
+              <div class="input-group">
+                <input type="number" id="liq-carrier-rate" class="input" min="0.1" step="0.1" value="2" />
+                <select id="liq-carrier-unit" class="input unit-select">
+                  <option value="gal_1000">gal / 1,000 sq ft</option>
+                  <option value="gal_acre">gal / acre</option>
+                  <option value="L_100sqm">L / 100 sq m</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="liq-tank-size">Sprayer Tank Capacity</label>
+              <div class="input-group">
+                <input type="number" id="liq-tank-size" class="input" min="0.5" step="any" value="50" />
+                <select id="liq-tank-unit" class="input unit-select">
+                  <option value="gal">gallons</option>
+                  <option value="L">liters</option>
+                  <option value="floz">fl oz</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Results & Log -->
+      <div class="stack">
+        <div class="result-panel">
+          <div class="kpi-label" id="calc-res-label">Total Seed Required</div>
+          <div class="result-big" id="calc-res-main">50.00 lbs</div>
+          <div class="small muted" id="calc-res-sub" style="margin-top:0.25rem;"></div>
+          <div style="margin-top:1rem;" id="calc-res-rows"></div>
+        </div>
+
+        <div class="card stack">
+          <div class="card-header">
+            <h2 class="card-title">Log Application to Records</h2>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="calc-log-date">Application Date</label>
+              <input type="date" id="calc-log-date" class="input" />
+            </div>
+            <div class="field">
+              <label for="calc-log-product">Product Name</label>
+              <input type="text" id="calc-log-product" class="input" value="Grass Seed Blend" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="calc-log-notes">Notes (Weather, spreader/nozzle, conditions)</label>
+            <input type="text" id="calc-log-notes" class="input" placeholder="e.g., Wind 4 mph, irrigated 0.25 in" />
+          </div>
+          <div class="row" style="gap:1rem;">
+            <label class="row small" style="cursor:pointer;">
+              <input type="checkbox" id="calc-log-paid" />
+              Mark as Paid
+            </label>
+            <label class="row small" id="calc-deduct-wrap" style="display:none; cursor:pointer;">
+              <input type="checkbox" id="calc-deduct-inv" checked />
+              Deduct from selected Inventory item
+            </label>
+          </div>
+          <button type="button" class="btn btn-primary" id="calc-log-btn">Save Application Record</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="../shared/units.js?v=4"></script>
+  <script defer src="../shared/store.js?v=7"></script>
+  <script defer src="../shared/layout.js?v=7"></script>
+  <script defer src="../shared/auth.js?v=1"></script>
+  <script defer src="../calculator/calculator.js?v=1"></script>
+</body>
+</html>

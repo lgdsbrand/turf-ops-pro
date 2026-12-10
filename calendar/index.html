@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Calendar — TurfOps Pro</title>
-  <link rel="stylesheet" href="../shared/styles.css?v=6" />
+  <link rel="stylesheet" href="../shared/styles.css?v=7" />
 </head>
 <body>
   <main class="page">
@@ -106,6 +106,32 @@
             <label for="ev-notes">Notes / Target Rate</label>
             <input type="text" id="ev-notes" class="input" placeholder="e.g., 24-0-11 @ 3.1 lbs/1,000 sq ft" />
           </div>
+          <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem;">
+            <label class="row small" style="cursor:pointer; font-weight:600;">
+              <input type="checkbox" id="ev-auto-populate" />
+              Auto-populate recurring visits from client's service frequency
+            </label>
+            <div id="ev-auto-options" class="form-grid" style="display:none; margin-top:0.55rem;">
+              <div class="field">
+                <label for="ev-auto-side">Use Frequency From</label>
+                <select id="ev-auto-side" class="input">
+                  <option value="auto">Auto (Match Job Type)</option>
+                  <option value="lawn">Lawncare Frequency</option>
+                  <option value="pest">Pest Apps Frequency</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ev-auto-count">Number of Visits</label>
+                <select id="ev-auto-count" class="input">
+                  <option value="4">4 visits</option>
+                  <option value="8" selected>8 visits</option>
+                  <option value="12">12 visits</option>
+                  <option value="16">16 visits</option>
+                </select>
+              </div>
+            </div>
+            <div class="small muted" id="ev-auto-preview" style="margin-top:0.35rem;">Select a client above to use their saved frequency.</div>
+          </div>
           <button type="submit" class="btn btn-primary">Add to Calendar</button>
         </form>
       </div>
@@ -114,9 +140,9 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="../shared/units.js?v=4"></script>
-  <script defer src="../shared/store.js?v=6"></script>
-  <script defer src="../shared/layout.js?v=6"></script>
+  <script defer src="../shared/store.js?v=7"></script>
+  <script defer src="../shared/layout.js?v=7"></script>
   <script defer src="../shared/auth.js?v=1"></script>
-  <script defer src="../calendar/calendar.js?v=4"></script>
+  <script defer src="../calendar/calendar.js?v=5"></script>
 </body>
 </html>

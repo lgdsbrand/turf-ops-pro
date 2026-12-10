@@ -34,6 +34,69 @@
     return `${y}-${m}-${d}`;
   }
 
+  function getFrequencyInterval(freqStr) {
+    const f = String(freqStr || '').toLowerCase();
+    if (!f || f.includes('one-time') || f.includes('as needed')) return null;
+    if (f.includes('bi-weekly') || f.includes('biweekly')) return { days: 14, label: 'every 2 weeks' };
+    if (f.includes('10 days')) return { days: 10, label: 'every 10 days' };
+    if (f.includes('weekly')) return { days: 7, label: 'weekly' };
+    if (f.includes('6-8 weeks')) return { days: 49, label: 'every 7 weeks' };
+    if (f.includes('4-6 weeks')) return { days: 35, label: 'every 5 weeks' };
+    if (f.includes('monthly')) return { months: 1, label: 'monthly' };
+    if (f.includes('quarterly') || f.includes('seasonal')) return { months: 3, label: 'quarterly' };
+    return null;
+  }
+
+  function advanceDateISO(iso, interval, step) {
+    const dt = parseISO(iso);
+    if (interval.days) dt.setDate(dt.getDate() + interval.days * step);
+    else if (interval.months) dt.setMonth(dt.getMonth() + interval.months * step);
+    return toISO(dt);
+  }
+
+  function resolveClientFrequency(prop, evType, sideMode) {
+    if (!prop) return null;
+    if (sideMode === 'lawn') return prop.lawnFreq ? { freq: prop.lawnFreq, side: 'Lawncare' } : null;
+    if (sideMode === 'pest') return prop.pestFreq ? { freq: prop.pestFreq, side: 'Pest Apps' } : null;
+    if (evType === 'mowing' && prop.lawnFreq) return { freq: prop.lawnFreq, side: 'Lawncare' };
+    if (prop.pestFreq && prop.serviceType !== 'lawncare') return { freq: prop.pestFreq, side: 'Pest Apps' };
+    if (prop.lawnFreq) return { freq: prop.lawnFreq, side: 'Lawncare' };
+    return null;
+  }
+
+  function updateAutoPopulatePreview() {
+    const chk = document.getElementById('ev-auto-populate');
+    const optsBox = document.getElementById('ev-auto-options');
+    const previewEl = document.getElementById('ev-auto-preview');
+    if (!chk || !optsBox || !previewEl) return;
+    optsBox.style.display = chk.checked ? 'grid' : 'none';
+
+    const propId = document.getElementById('ev-property').value;
+    const prop = store.getProperties().find(function (p) { return p.id === propId; });
+    if (!prop) {
+      previewEl.textContent = 'Select a client above to use their saved frequency.';
+      return;
+    }
+    const sideMode = document.getElementById('ev-auto-side').value;
+    const evType = document.getElementById('ev-type').value;
+    const resolved = resolveClientFrequency(prop, evType, sideMode);
+    if (!resolved) {
+      previewEl.textContent = `${prop.name} has no saved recurring frequency yet.`;
+      return;
+    }
+    const interval = getFrequencyInterval(resolved.freq);
+    const count = Number(document.getElementById('ev-auto-count').value) || 8;
+    if (!interval) {
+      previewEl.textContent = `${resolved.side}: "${resolved.freq}" schedules a single visit.`;
+      return;
+    }
+    const startDate = document.getElementById('ev-date').value || selectedDate;
+    const endDate = advanceDateISO(startDate, interval, count - 1);
+    previewEl.textContent = chk.checked
+      ? `Will create ${count} ${resolved.side} visits (${resolved.freq}, ${interval.label}) from ${startDate} to ${endDate}.`
+      : `Client ${resolved.side} frequency: ${resolved.freq} (check box to auto-populate ${count} visits).`;
+  }
+
   function initMonth(dateStr) {
     const parts = dateStr.split('-').map(Number);
     calYear = parts[0];
@@ -391,21 +454,56 @@
     document.getElementById('cal-event-form').addEventListener('submit', function (e) {
       e.preventDefault();
       const date = document.getElementById('ev-date').value || selectedDate;
-      store.addCalendarEvent({
-        date: date,
-        type: document.getElementById('ev-type').value,
-        title: document.getElementById('ev-title').value.trim(),
-        propertyId: document.getElementById('ev-property').value,
-        assignedTo: document.getElementById('ev-crew').value,
-        notes: document.getElementById('ev-notes').value.trim()
-      });
+      const type = document.getElementById('ev-type').value;
+      const title = document.getElementById('ev-title').value.trim();
+      const propertyId = document.getElementById('ev-property').value;
+      const assignedTo = document.getElementById('ev-crew').value;
+      const notes = document.getElementById('ev-notes').value.trim();
+      const autoCheck = document.getElementById('ev-auto-populate') && document.getElementById('ev-auto-populate').checked;
+
+      if (autoCheck && propertyId) {
+        const prop = store.getProperties().find(function (p) { return p.id === propertyId; });
+        const sideMode = document.getElementById('ev-auto-side').value;
+        const resolved = resolveClientFrequency(prop, type, sideMode);
+        const interval = resolved ? getFrequencyInterval(resolved.freq) : null;
+        const count = interval ? (Number(document.getElementById('ev-auto-count').value) || 8) : 1;
+
+        for (let i = 0; i < count; i++) {
+          const visitDate = interval ? advanceDateISO(date, interval, i) : date;
+          store.addCalendarEvent({
+            date: visitDate,
+            type: type,
+            title: title,
+            propertyId: propertyId,
+            assignedTo: assignedTo,
+            notes: notes ? `${notes} (${resolved ? resolved.freq : ''})` : (resolved ? `Auto-scheduled (${resolved.freq})` : '')
+          });
+        }
+        layout.toast(`Auto-populated ${count} visit${count > 1 ? 's' : ''} on calendar!`);
+      } else {
+        store.addCalendarEvent({
+          date: date,
+          type: type,
+          title: title,
+          propertyId: propertyId,
+          assignedTo: assignedTo,
+          notes: notes
+        });
+        layout.toast('Scheduled on calendar!');
+      }
+
       selectedDate = date;
       initMonth(date);
       document.getElementById('ev-title').value = '';
       document.getElementById('ev-notes').value = '';
-      layout.toast('Scheduled on calendar!');
       renderCalendar();
     });
+
+    ['ev-auto-populate', 'ev-auto-side', 'ev-auto-count', 'ev-property', 'ev-type', 'ev-date'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', updateAutoPopulatePreview);
+    });
+    updateAutoPopulatePreview();
 
     document.getElementById('day-events-list').addEventListener('click', handleListAction);
     document.getElementById('upcoming-events-list').addEventListener('click', handleListAction);

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conversion Calculator — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css?v=7" />
+</head>
+<body>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">⚖️ Solids, Liquids &amp; Rate Conversion</h1>
+        <p class="page-subtitle">Convert ounces to gallons, grams to pounds, and turf application rates across metric and US units.</p>
+      </div>
+      <div class="row">
+        <a class="btn btn-soft" href="../calculator/index.html">🌱🧪 Open Calculator</a>
+      </div>
+    </div>
+
+    <section class="grid grid-2" style="margin-bottom:1.25rem;">
+      <!-- Liquid Converter -->
+      <div class="card stack">
+        <div class="card-header">
+          <h2 class="card-title">💧 Liquid Volume Converter</h2>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="conv-liq-val">Amount</label>
+            <input type="number" id="conv-liq-val" class="input" min="0" step="any" value="128" />
+          </div>
+          <div class="field">
+            <label for="conv-liq-from">From Unit</label>
+            <select id="conv-liq-from" class="input">
+              <option value="floz" selected>Fluid Ounces (fl oz)</option>
+              <option value="tsp">Teaspoons (tsp)</option>
+              <option value="tbsp">Tablespoons (tbsp)</option>
+              <option value="cup">Cups</option>
+              <option value="pt">Pints (pt)</option>
+              <option value="qt">Quarts (qt)</option>
+              <option value="gal">Gallons (gal)</option>
+              <option value="mL">Milliliters (mL)</option>
+              <option value="L">Liters (L)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="conv-liq-to">To Unit</label>
+            <select id="conv-liq-to" class="input">
+              <option value="gal" selected>Gallons (gal)</option>
+              <option value="floz">Fluid Ounces (fl oz)</option>
+              <option value="qt">Quarts (qt)</option>
+              <option value="pt">Pints (pt)</option>
+              <option value="cup">Cups</option>
+              <option value="tbsp">Tablespoons (tbsp)</option>
+              <option value="tsp">Teaspoons (tsp)</option>
+              <option value="L">Liters (L)</option>
+              <option value="mL">Milliliters (mL)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="result-panel">
+          <div class="kpi-label">Converted Liquid Amount</div>
+          <div class="result-big" id="conv-liq-result">1 gallons</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Unit</th><th class="num">Equivalent</th></tr></thead>
+            <tbody id="conv-liq-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Solid / Dry Weight Converter -->
+      <div class="card stack">
+        <div class="card-header">
+          <h2 class="card-title">🪨 Solid / Dry Weight Converter</h2>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="conv-sol-val">Weight</label>
+            <input type="number" id="conv-sol-val" class="input" min="0" step="any" value="50" />
+          </div>
+          <div class="field">
+            <label for="conv-sol-from">From Unit</label>
+            <select id="conv-sol-from" class="input">
+              <option value="oz">Ounces (oz)</option>
+              <option value="lbs" selected>Pounds (lbs)</option>
+              <option value="g">Grams (g)</option>
+              <option value="kg">Kilograms (kg)</option>
+              <option value="ton">US Tons</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="conv-sol-to">To Unit</label>
+            <select id="conv-sol-to" class="input">
+              <option value="oz">Ounces (oz)</option>
+              <option value="lbs">Pounds (lbs)</option>
+              <option value="kg" selected>Kilograms (kg)</option>
+              <option value="g">Grams (g)</option>
+              <option value="ton">US Tons</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="result-panel">
+          <div class="kpi-label">Converted Solid Weight</div>
+          <div class="result-big" id="conv-sol-result">22.68 kg</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Unit</th><th class="num">Equivalent</th></tr></thead>
+            <tbody id="conv-sol-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rate & Liquid Weight-to-Volume Converters -->
+    <section class="grid grid-2">
+      <div class="card stack">
+        <div class="card-header">
+          <h2 class="card-title">📏 Turf Rate Converter (Dry &amp; Liquid)</h2>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="conv-rate-val">Rate</label>
+            <input type="number" id="conv-rate-val" class="input" min="0" step="any" value="3.5" />
+          </div>
+          <div class="field">
+            <label for="conv-rate-from">Rate Unit</label>
+            <select id="conv-rate-from" class="input">
+              <optgroup label="Dry / Granular Rates">
+                <option value="lbs_1000" selected>lbs / 1,000 sq ft</option>
+                <option value="oz_1000">oz / 1,000 sq ft</option>
+                <option value="lbs_acre">lbs / acre</option>
+                <option value="kg_100sqm">kg / 100 sq m</option>
+                <option value="kg_ha">kg / hectare</option>
+              </optgroup>
+              <optgroup label="Liquid Rates">
+                <option value="floz_1000">fl oz / 1,000 sq ft</option>
+                <option value="pt_acre">pints / acre</option>
+                <option value="qt_acre">quarts / acre</option>
+                <option value="gal_acre">gal / acre</option>
+                <option value="mL_100sqm">mL / 100 sq m</option>
+                <option value="L_ha">L / hectare</option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Equivalent Rate Unit</th><th class="num">Value</th></tr></thead>
+            <tbody id="conv-rate-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <div class="card-header">
+          <h2 class="card-title">🧪 Liquid Weight ↔ Volume (By Density)</h2>
+        </div>
+        <p class="small muted" style="margin:0;">Water weighs 8.34 lbs/gal; liquid fertilizers typically weigh 10.0–11.5 lbs/gal.</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="conv-dens-gal">Liquid Volume (Gallons)</label>
+            <input type="number" id="conv-dens-gal" class="input" min="0" step="any" value="2.5" />
+          </div>
+          <div class="field">
+            <label for="conv-dens-lbs">Density (lbs / gallon)</label>
+            <input type="number" id="conv-dens-lbs" class="input" min="0.1" step="0.05" value="10.6" />
+          </div>
+        </div>
+        <div class="result-panel" id="conv-dens-result"></div>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="../shared/units.js?v=4"></script>
+  <script defer src="../shared/store.js?v=7"></script>
+  <script defer src="../shared/layout.js?v=7"></script>
+  <script defer src="../shared/auth.js?v=1"></script>
+  <script defer src="../conversion/conversion.js?v=1"></script>
+</body>
+</html>

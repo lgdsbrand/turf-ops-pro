@@ -4,26 +4,143 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Records — TurfOps Pro</title>
-  <link rel="stylesheet" href="../shared/styles.css?v=6" />
+  <link rel="stylesheet" href="../shared/styles.css?v=7" />
 </head>
 <body>
   <main class="page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">📋 Application &amp; Work Records</h1>
-        <p class="page-subtitle">Track every seeding, fertilizing, mowing, and turf service across properties and crew members.</p>
+        <h1 class="page-title">📋 Application Records &amp; Program Builder</h1>
+        <p class="page-subtitle">Build multi-step turf programs with pricing per sq ft / acre, auto-populate records, capture weather &amp; site conditions, and generate image summaries.</p>
       </div>
       <div class="row no-print">
+        <button type="button" class="btn btn-primary" id="rec-report-btn">📊 Generate Report</button>
         <button type="button" class="btn" id="rec-export-csv">⬇ Export CSV</button>
-        <button type="button" class="btn" onclick="window.print()">🖨 Print Report</button>
+        <button type="button" class="btn" onclick="window.print()">🖨 Print</button>
       </div>
     </div>
 
-    <section class="grid grid-3" id="rec-kpis" style="margin-bottom:1.25rem;"></section>
+    <section class="grid grid-4" id="rec-kpis" style="margin-bottom:1.25rem;"></section>
 
+    <!-- Program Builder & Pricing Breakdown -->
+    <section class="card no-print" id="prog-builder-card" style="margin-bottom:1.25rem;">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">🗂 Turf Program Builder &amp; Client Pricing</h2>
+          <div class="small muted">Combine inventory products, fees, and markup to quote exact $/sq ft, $/1,000 sq ft, or $/acre and auto-fill records.</div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-sm btn-soft" id="prog-toggle-btn">Hide Builder</button>
+          <button type="button" class="btn btn-sm" id="prog-clear-btn">New / Clear</button>
+        </div>
+      </div>
+
+      <div id="prog-builder-body">
+        <input type="hidden" id="prog-id" />
+        <div class="form-grid" style="margin-bottom:0.75rem;">
+          <div class="field">
+            <label for="prog-name">Program Name *</label>
+            <input type="text" id="prog-name" class="input" placeholder="e.g., 5-Step Turf &amp; Weed Control" />
+          </div>
+          <div class="field">
+            <label for="prog-type">Default Service Type</label>
+            <select id="prog-type" class="input">
+              <option value="Fertilizing">Fertilizing</option>
+              <option value="Weed/Pest">Weed / Pest Control</option>
+              <option value="Seeding">Seeding</option>
+              <option value="Aeration">Aeration / Cultural</option>
+              <option value="Other">Custom Turf Program</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="prog-property">Estimate Area from Client</label>
+            <select id="prog-property" class="input"></select>
+          </div>
+          <div class="field">
+            <label for="prog-area">Target Turf Area</label>
+            <div class="input-group">
+              <input type="number" id="prog-area" class="input" min="1" step="any" value="10000" />
+              <select id="prog-area-unit" class="input unit-select">
+                <option value="sqft">sq ft</option>
+                <option value="acre">acres</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add Product Step Row -->
+        <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem; margin-bottom:0.85rem;">
+          <div class="small muted" style="font-weight:700; margin-bottom:0.45rem; text-transform:uppercase;">Add Products / Steps to Program</div>
+          <div class="form-grid" style="align-items:end;">
+            <div class="field">
+              <label for="prog-step-inv">Pick from Inventory (Optional)</label>
+              <select id="prog-step-inv" class="input"></select>
+            </div>
+            <div class="field">
+              <label for="prog-step-name">Product / Step Name</label>
+              <input type="text" id="prog-step-name" class="input" placeholder="e.g., Pre-Emergent Prodiamine" />
+            </div>
+            <div class="field">
+              <label for="prog-step-rate">Rate / Timing</label>
+              <input type="text" id="prog-step-rate" class="input" placeholder="e.g., 3.5 lbs / 1,000 sq ft" />
+            </div>
+            <div class="field">
+              <label for="prog-step-cost1000">Material Cost / 1,000 sq ft ($)</label>
+              <div class="input-group">
+                <input type="number" id="prog-step-cost1000" class="input" min="0" step="0.01" value="2.50" />
+                <button type="button" class="btn btn-primary" id="prog-add-step-btn">+ Add Step</button>
+              </div>
+            </div>
+          </div>
+          <div id="prog-steps-list" class="stack" style="margin-top:0.65rem;"></div>
+        </div>
+
+        <div class="grid grid-2" style="gap:1rem;">
+          <div class="stack">
+            <div class="form-grid">
+              <div class="field">
+                <label for="prog-fee">Service / Labor Fee ($)</label>
+                <input type="number" id="prog-fee" class="input" min="0" step="0.01" value="35.00" />
+              </div>
+              <div class="field">
+                <label for="prog-markup">Material Markup (%)</label>
+                <input type="number" id="prog-markup" class="input" min="0" step="1" value="30" />
+              </div>
+              <div class="field">
+                <label for="prog-unit-pref">Preferred Quote Unit</label>
+                <select id="prog-unit-pref" class="input">
+                  <option value="sqft">Per Sq Ft ($ / sq ft)</option>
+                  <option value="1000sqft">Per 1,000 Sq Ft</option>
+                  <option value="acre">Per Acre ($ / acre)</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-primary" id="prog-save-btn">💾 Save Program</button>
+              <button type="button" class="btn btn-soft" id="prog-autofill-current-btn">⬇ Auto-Fill Form Below</button>
+            </div>
+          </div>
+
+          <div class="result-panel" id="prog-breakdown"></div>
+        </div>
+
+        <div style="margin-top:1rem; padding-top:0.85rem; border-top:1px solid var(--border);">
+          <div class="small muted" style="font-weight:700; margin-bottom:0.5rem; text-transform:uppercase;">Saved Turf Programs (Click Auto-Fill to populate record form)</div>
+          <div id="prog-saved-list" class="grid grid-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Log Work / Application Form -->
     <section class="card no-print" style="margin-bottom:1.25rem;">
       <div class="card-header">
-        <h2 class="card-title">➕ Log Manual Work / Application Record</h2>
+        <h2 class="card-title">➕ Log Work / Pest &amp; Fertilizer Application</h2>
+        <div class="row">
+          <select id="rec-program-select" class="input" style="width:auto; min-width:220px;">
+            <option value="">-- Auto-Populate from Saved Program --</option>
+          </select>
+          <button type="button" class="btn btn-soft btn-sm" id="rec-preview-img-btn">🖼 Generate Summary / Image</button>
+        </div>
       </div>
       <form id="rec-form" class="stack">
         <div class="form-grid">
@@ -32,17 +149,17 @@
             <input type="date" id="rec-date" class="input" required />
           </div>
           <div class="field">
-            <label for="rec-property">Property</label>
+            <label for="rec-property">Client / Property</label>
             <select id="rec-property" class="input"></select>
           </div>
           <div class="field">
             <label for="rec-type">Service Type</label>
             <select id="rec-type" class="input">
+              <option value="Weed/Pest">Weed / Pest Control</option>
               <option value="Fertilizing">Fertilizing</option>
               <option value="Seeding">Seeding</option>
-              <option value="Mowing">Mowing</option>
+              <option value="Mowing">Mowing / Lawncare</option>
               <option value="Aeration">Aeration / Cultural</option>
-              <option value="Weed/Pest">Weed / Pest Control</option>
               <option value="Other">Other</option>
             </select>
           </div>
@@ -54,8 +171,8 @@
 
         <div class="form-grid">
           <div class="field">
-            <label for="rec-product">Product / Service Description</label>
-            <input type="text" id="rec-product" class="input" placeholder="e.g., TurfPro 24-0-11 or Core Aeration" required />
+            <label for="rec-product">Product / Program Description *</label>
+            <input type="text" id="rec-product" class="input" placeholder="e.g., TurfPro 24-0-11 or Broadleaf Herbicide" required />
           </div>
           <div class="field">
             <label for="rec-area">Area Treated (sq ft)</label>
@@ -71,14 +188,54 @@
           </div>
         </div>
 
+        <!-- Weather & Property Conditions Section -->
+        <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem;">
+          <div class="row" style="justify-content:space-between; margin-bottom:0.45rem;">
+            <span class="small muted" style="font-weight:700; text-transform:uppercase;">🌦 Weather &amp; Property Conditions at Application</span>
+            <button type="button" class="btn btn-sm btn-soft" id="rec-pull-weather">Pull Current Weather</button>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="rec-temp">Temperature (°F)</label>
+              <input type="number" id="rec-temp" class="input" step="1" placeholder="e.g., 72" />
+            </div>
+            <div class="field">
+              <label for="rec-wind">Wind Speed &amp; Direction</label>
+              <input type="text" id="rec-wind" class="input" placeholder="e.g., 5 mph NW" />
+            </div>
+            <div class="field">
+              <label for="rec-conditions">Property Conditions</label>
+              <select id="rec-conditions" class="input">
+                <option value="Dry / Firm Turf">Dry / Firm Turf</option>
+                <option value="Morning Dew / Damp">Morning Dew / Damp</option>
+                <option value="Wet / Saturated Soil">Wet / Saturated Soil</option>
+                <option value="Freshly Mowed">Freshly Mowed</option>
+                <option value="Heat / Drought Stress">Heat / Drought Stress</option>
+                <option value="Overgrown / Needs Mow">Overgrown / Needs Mow</option>
+                <option value="Windy / Gusty">Windy / Gusty</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="rec-cond-notes">Site Observations</label>
+              <input type="text" id="rec-cond-notes" class="input" placeholder="e.g., Gate unlocked, irrigated after" />
+            </div>
+          </div>
+        </div>
+
         <div class="form-grid" style="align-items:end;">
           <div class="field">
-            <label for="rec-cost">Material / Job Cost ($)</label>
+            <label for="rec-cost">Job / Charge Amount ($)</label>
             <input type="number" id="rec-cost" class="input" min="0" step="0.01" value="0" />
           </div>
-          <div class="field" style="grid-column: span 2;">
-            <label for="rec-notes">Notes (Weather, settings, observations)</label>
-            <input type="text" id="rec-notes" class="input" placeholder="e.g., Wind 4 mph, irrigated after application" />
+          <div class="field">
+            <label for="rec-notes">Application Notes</label>
+            <input type="text" id="rec-notes" class="input" placeholder="e.g., Spreader setting 4.5, avoided beds" />
+          </div>
+          <div class="field">
+            <label class="row small" style="cursor:pointer; padding:0.45rem 0;">
+              <input type="checkbox" id="rec-paid" />
+              <strong>Client Paid for This Application</strong>
+            </label>
           </div>
           <div class="field">
             <button type="submit" class="btn btn-primary">Save Record</button>
@@ -95,11 +252,11 @@
           <select id="rec-filter-prop" class="input" style="width:auto;"></select>
           <select id="rec-filter-type" class="input" style="width:auto;">
             <option value="all">All Types</option>
+            <option value="Weed/Pest">Weed / Pest Control</option>
             <option value="Fertilizing">Fertilizing</option>
             <option value="Seeding">Seeding</option>
-            <option value="Mowing">Mowing</option>
+            <option value="Mowing">Mowing / Lawncare</option>
             <option value="Aeration">Aeration</option>
-            <option value="Weed/Pest">Weed / Pest</option>
             <option value="Other">Other</option>
           </select>
           <select id="rec-filter-crew" class="input" style="width:auto;"></select>
@@ -111,13 +268,13 @@
           <thead>
             <tr>
               <th>Date</th>
-              <th>Property</th>
+              <th>Client</th>
               <th>Type</th>
-              <th>Product / Service</th>
+              <th>Product / Details</th>
               <th class="num">Area</th>
-              <th>Rate</th>
-              <th>Total Applied</th>
-              <th class="num">Cost</th>
+              <th>Weather &amp; Site</th>
+              <th class="num">Amount</th>
+              <th>Paid</th>
               <th>Crew</th>
               <th class="no-print">Actions</th>
             </tr>
@@ -130,9 +287,10 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="../shared/units.js?v=4"></script>
-  <script defer src="../shared/store.js?v=6"></script>
-  <script defer src="../shared/layout.js?v=6"></script>
+  <script defer src="../shared/store.js?v=7"></script>
+  <script defer src="../shared/layout.js?v=7"></script>
+  <script defer src="../shared/reports.js?v=1"></script>
   <script defer src="../shared/auth.js?v=1"></script>
-  <script defer src="../records/records.js?v=4"></script>
+  <script defer src="../records/records.js?v=5"></script>
 </body>
 </html>
