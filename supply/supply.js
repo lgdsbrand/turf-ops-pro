@@ -541,25 +541,6 @@
       `;
     }).join('');
 
-    let totalCostVal = 0;
-    let totalRetailVal = 0;
-    let lowCount = 0;
-    let totalSoldUnits = 0;
-    s.products.forEach(function (p) {
-      const onHand = getOnHandForLocation(p, 'all');
-      totalCostVal += onHand * (Number(p.landedCost) || Number(p.unitCost) || 0);
-      totalRetailVal += onHand * (Number(p.sellPrice) || 0);
-      totalSoldUnits += getSoldForProduct(p.id, s.orders, 'all');
-      if (onHand <= (Number(p.reorderPoint) || 0)) lowCount++;
-    });
-
-    document.getElementById('sup-inv-kpis').innerHTML = `
-      <div class="kpi"><div class="kpi-label">SKUs Tracked</div><div class="kpi-value">${s.products.length}</div><div class="kpi-note">${s.locations.length} store location(s)</div></div>
-      <div class="kpi"><div class="kpi-label">Stock Cost Value</div><div class="kpi-value">${u.money(totalCostVal)}</div><div class="kpi-note">Retail value: ${u.money(totalRetailVal)}</div></div>
-      <div class="kpi"><div class="kpi-label">Total Units Sold</div><div class="kpi-value">${u.fmt(totalSoldUnits, 0)}</div><div class="kpi-note">Automatically deducted from orders</div></div>
-      <div class="kpi"><div class="kpi-label">Low Stock SKUs</div><div class="kpi-value" style="color:${lowCount ? 'var(--lgds-amber)' : 'var(--lgds-green)'};">${lowCount}</div><div class="kpi-note">In stock ≤ reorder point</div></div>
-    `;
-
     const q = (document.getElementById('sup-inv-search').value || '').trim().toLowerCase();
     const catF = document.getElementById('sup-inv-filter-cat').value;
     const locF = document.getElementById('sup-inv-filter-loc').value;
@@ -1373,6 +1354,15 @@
     });
     updateProductMarginPreview();
 
+    function openProdModal() {
+      const m = document.getElementById('sup-prod-modal');
+      if (m) m.classList.add('open');
+    }
+    function closeProdModal() {
+      const m = document.getElementById('sup-prod-modal');
+      if (m) m.classList.remove('open');
+    }
+
     function clearProductForm() {
       document.getElementById('sp-id').value = '';
       document.getElementById('sp-sku').value = '';
@@ -1380,11 +1370,24 @@
       document.getElementById('sp-barcode').value = '';
       document.getElementById('sp-supplier').value = '';
       document.getElementById('sp-last-purch').value = '';
-      document.getElementById('sup-prod-form-title').textContent = '➕ Add Product to Stock Catalog';
-      document.getElementById('sup-prod-cancel').style.display = 'none';
+      document.getElementById('sup-prod-form-title').textContent = '➕ Add Item to Inventory';
       renderInventoryTab(getSupply());
     }
-    document.getElementById('sup-prod-cancel').addEventListener('click', clearProductForm);
+    document.getElementById('sup-open-add-modal-btn').addEventListener('click', function () {
+      clearProductForm();
+      updateProductMarginPreview();
+      openProdModal();
+    });
+    document.getElementById('sup-prod-cancel').addEventListener('click', function () {
+      closeProdModal();
+      clearProductForm();
+    });
+    document.getElementById('sup-prod-modal').addEventListener('click', function (e) {
+      if (e.target === document.getElementById('sup-prod-modal')) {
+        closeProdModal();
+        clearProductForm();
+      }
+    });
 
     document.getElementById('sup-prod-form').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1420,6 +1423,7 @@
         }
       });
       toast(id ? 'Product updated!' : 'Product added to inventory!');
+      closeProdModal();
       clearProductForm();
       renderAll();
     });
@@ -1468,10 +1472,9 @@
         document.getElementById('sp-last-purch').value = p.lastPurchaseDate || '';
         document.getElementById('sp-unit-label').value = p.unitLabel || 'units';
         document.getElementById('sup-prod-form-title').textContent = `Editing: ${p.name}`;
-        document.getElementById('sup-prod-cancel').style.display = 'inline-flex';
         renderInventoryTab(s);
         updateProductMarginPreview();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        openProdModal();
       } else if (delBtn) {
         if (!confirm('Delete this product from catalog?')) return;
         updateSupply(function (sup, d) {

@@ -555,121 +555,13 @@
 
       <!-- ======================== 2. INVENTORY & STORES ======================== -->
       <section class="supply-panel" id="stab-inventory">
-        <section class="grid grid-4" id="sup-inv-kpis" style="margin-bottom:1.15rem;"></section>
-
+        <!-- Top In-Stock Table with Category & Store Dropdowns + Add Button -->
         <section class="card stack" style="margin-bottom:1.15rem;">
           <div class="card-header">
-            <h2 class="card-title">🏪 Store &amp; Warehouse Locations</h2>
-            <form id="sup-loc-form" class="row" style="gap:0.45rem;">
-              <input type="text" id="sup-loc-name" class="input" placeholder="New store/yard name (e.g., South Yard)" style="width:220px;" required />
-              <input type="text" id="sup-loc-addr" class="input" placeholder="City / address (optional)" style="width:190px;" />
-              <button type="submit" class="btn btn-primary btn-sm">+ Add Store</button>
-            </form>
-          </div>
-          <div id="sup-loc-pills" class="row"></div>
-        </section>
-
-        <section class="card stack" style="margin-bottom:1.15rem;">
-          <div class="card-header">
-            <h2 class="card-title" id="sup-prod-form-title">➕ Add Product to Stock Catalog</h2>
-            <div class="row">
-              <label class="btn btn-sm" style="cursor:pointer;">
-                📥 Import CSV
-                <input type="file" id="sup-csv-import" accept=".csv,text/csv" style="display:none;" />
-              </label>
-              <button type="button" class="btn btn-sm" id="sup-csv-export">⬇ Export CSV</button>
-              <button type="button" class="btn btn-sm" id="sup-prod-cancel" style="display:none;">Cancel Edit</button>
-            </div>
-          </div>
-
-          <form id="sup-prod-form" class="stack">
-            <input type="hidden" id="sp-id" />
-            <div class="form-grid">
-              <div class="field">
-                <label for="sp-sku">SKU / Product ID *</label>
-                <input type="text" id="sp-sku" class="input" placeholder="e.g., FERT-24011-50" required />
-              </div>
-              <div class="field">
-                <label for="sp-name">Product Name *</label>
-                <input type="text" id="sp-name" class="input" placeholder="e.g., ProTurf 24-0-11 50lb Bag" required />
-              </div>
-              <div class="field">
-                <label for="sp-cat">Category</label>
-                <select id="sp-cat" class="input">
-                  <option value="Fertilizer">Fertilizer</option>
-                  <option value="Grass Seed">Grass Seed</option>
-                  <option value="Weed / Pest Control">Weed / Pest Control</option>
-                  <option value="Mulch &amp; Soil">Mulch &amp; Soil</option>
-                  <option value="Rock &amp; Stone">Rock &amp; Stone</option>
-                  <option value="Ice Melt / Salt">Ice Melt / Salt</option>
-                  <option value="Parts &amp; Equipment">Parts &amp; Equipment</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="sp-barcode">Barcode / UPC (Optional)</label>
-                <input type="text" id="sp-barcode" class="input" placeholder="Scan or enter UPC" />
-              </div>
-            </div>
-
-            <div class="form-grid">
-              <div class="field">
-                <label for="sp-cost">Purchase Unit Cost ($)</label>
-                <input type="number" id="sp-cost" class="input" min="0" step="0.01" value="22.00" />
-              </div>
-              <div class="field">
-                <label for="sp-landed">Landed Cost w/ Freight ($)</label>
-                <input type="number" id="sp-landed" class="input" min="0" step="0.01" value="24.00" />
-              </div>
-              <div class="field">
-                <label for="sp-price">Standard Selling Price ($)</label>
-                <input type="number" id="sp-price" class="input" min="0" step="0.01" value="39.99" />
-              </div>
-              <div class="field">
-                <label for="sp-min-margin">Min Margin Warning (%)</label>
-                <input type="number" id="sp-min-margin" class="input" min="0" max="95" step="1" value="20" />
-              </div>
-            </div>
-
-            <div class="form-grid">
-              <div class="field">
-                <label for="sp-reorder">Reorder Point (Qty)</label>
-                <input type="number" id="sp-reorder" class="input" min="0" step="1" value="10" />
-              </div>
-              <div class="field">
-                <label for="sp-supplier">Primary Supplier</label>
-                <input type="text" id="sp-supplier" class="input" placeholder="e.g., SiteOne / Harrell's" />
-              </div>
-              <div class="field">
-                <label for="sp-last-purch">Last Purchase Date</label>
-                <input type="date" id="sp-last-purch" class="input" />
-              </div>
-              <div class="field">
-                <label for="sp-unit-label">Selling Unit (bags, tons, jugs)</label>
-                <input type="text" id="sp-unit-label" class="input" value="bags" placeholder="bags / tons / jugs / units" />
-              </div>
-            </div>
-
-            <div style="background:var(--lgds-surface-2); border:1px solid var(--lgds-border); border-radius:var(--radius-sm); padding:0.75rem;">
-              <div class="small muted" style="font-weight:700; text-transform:uppercase; margin-bottom:0.45rem;">Stock Quantity On Hand by Store / Warehouse Location</div>
-              <div id="sp-location-qty-grid" class="form-grid"></div>
-            </div>
-
-            <div class="row" style="justify-content:space-between;">
-              <div class="small muted" id="sp-live-margin-preview"></div>
-              <button type="submit" class="btn btn-primary">💾 Save Product to Inventory</button>
-            </div>
-          </form>
-        </section>
-
-        <section class="card stack">
-          <div class="card-header">
-            <h2 class="card-title">Inventory Catalog &amp; Store Stock Levels</h2>
-            <div class="row">
-              <input type="search" id="sup-inv-search" class="input" placeholder="Search SKU, name, barcode, supplier..." style="width:230px;" />
-              <select id="sup-inv-filter-loc" class="input" style="width:auto;"></select>
-              <select id="sup-inv-filter-cat" class="input" style="width:auto;">
-                <option value="all">All Categories</option>
+            <h2 class="card-title">📦 What's In Stock</h2>
+            <div class="row" style="gap:0.5rem;">
+              <select id="sup-inv-filter-cat" class="input" style="width:auto;" aria-label="Filter by Item Type">
+                <option value="all">All Item Types</option>
                 <option value="Fertilizer">Fertilizer</option>
                 <option value="Grass Seed">Grass Seed</option>
                 <option value="Weed / Pest Control">Weed / Pest Control</option>
@@ -679,6 +571,14 @@
                 <option value="Parts &amp; Equipment">Parts &amp; Equipment</option>
                 <option value="Other">Other</option>
               </select>
+              <select id="sup-inv-filter-loc" class="input" style="width:auto;" aria-label="Filter by Store"></select>
+              <input type="search" id="sup-inv-search" class="input" placeholder="Search SKU, name, supplier..." style="width:200px;" />
+              <label class="btn btn-sm" style="cursor:pointer;">
+                📥 Import CSV
+                <input type="file" id="sup-csv-import" accept=".csv,text/csv" style="display:none;" />
+              </label>
+              <button type="button" class="btn btn-sm" id="sup-csv-export">⬇ Export</button>
+              <button type="button" class="btn btn-primary" id="sup-open-add-modal-btn" style="font-weight:800;">Add</button>
             </div>
           </div>
 
@@ -701,6 +601,107 @@
             </table>
           </div>
         </section>
+
+        <section class="card stack">
+          <div class="card-header">
+            <h2 class="card-title">🏪 Store &amp; Warehouse Locations</h2>
+            <form id="sup-loc-form" class="row" style="gap:0.45rem;">
+              <input type="text" id="sup-loc-name" class="input" placeholder="New store/yard name (e.g., South Yard)" style="width:220px;" required />
+              <input type="text" id="sup-loc-addr" class="input" placeholder="City / address (optional)" style="width:190px;" />
+              <button type="submit" class="btn btn-primary btn-sm">+ Add Store</button>
+            </form>
+          </div>
+          <div id="sup-loc-pills" class="row"></div>
+        </section>
+
+        <!-- Add / Edit Item Popup Menu Modal -->
+        <div class="modal-backdrop" id="sup-prod-modal">
+          <div class="modal" style="max-width:740px;">
+            <div class="card-header">
+              <h2 class="card-title" id="sup-prod-form-title">➕ Add Item to Inventory</h2>
+              <button type="button" class="btn btn-sm" id="sup-prod-cancel">✕ Close</button>
+            </div>
+
+            <form id="sup-prod-form" class="stack">
+              <input type="hidden" id="sp-id" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="sp-sku">SKU / Product ID *</label>
+                  <input type="text" id="sp-sku" class="input" placeholder="e.g., FERT-24011-50" required />
+                </div>
+                <div class="field">
+                  <label for="sp-name">Product Name *</label>
+                  <input type="text" id="sp-name" class="input" placeholder="e.g., ProTurf 24-0-11 50lb Bag" required />
+                </div>
+                <div class="field">
+                  <label for="sp-cat">Category / Type</label>
+                  <select id="sp-cat" class="input">
+                    <option value="Fertilizer">Fertilizer</option>
+                    <option value="Grass Seed">Grass Seed</option>
+                    <option value="Weed / Pest Control">Weed / Pest Control</option>
+                    <option value="Mulch &amp; Soil">Mulch &amp; Soil</option>
+                    <option value="Rock &amp; Stone">Rock &amp; Stone</option>
+                    <option value="Ice Melt / Salt">Ice Melt / Salt</option>
+                    <option value="Parts &amp; Equipment">Parts &amp; Equipment</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="sp-barcode">Barcode / UPC (Optional)</label>
+                  <input type="text" id="sp-barcode" class="input" placeholder="Scan or enter UPC" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="sp-cost">Purchase Unit Cost ($)</label>
+                  <input type="number" id="sp-cost" class="input" min="0" step="0.01" value="22.00" />
+                </div>
+                <div class="field">
+                  <label for="sp-landed">Landed Cost w/ Freight ($)</label>
+                  <input type="number" id="sp-landed" class="input" min="0" step="0.01" value="24.00" />
+                </div>
+                <div class="field">
+                  <label for="sp-price">Standard Selling Price ($)</label>
+                  <input type="number" id="sp-price" class="input" min="0" step="0.01" value="39.99" />
+                </div>
+                <div class="field">
+                  <label for="sp-min-margin">Min Margin Warning (%)</label>
+                  <input type="number" id="sp-min-margin" class="input" min="0" max="95" step="1" value="20" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="sp-reorder">Reorder Point (Qty)</label>
+                  <input type="number" id="sp-reorder" class="input" min="0" step="1" value="10" />
+                </div>
+                <div class="field">
+                  <label for="sp-supplier">Primary Supplier</label>
+                  <input type="text" id="sp-supplier" class="input" placeholder="e.g., SiteOne / Harrell's" />
+                </div>
+                <div class="field">
+                  <label for="sp-last-purch">Last Purchase Date</label>
+                  <input type="date" id="sp-last-purch" class="input" />
+                </div>
+                <div class="field">
+                  <label for="sp-unit-label">Selling Unit (bags, tons, jugs)</label>
+                  <input type="text" id="sp-unit-label" class="input" value="bags" placeholder="bags / tons / jugs / units" />
+                </div>
+              </div>
+
+              <div style="background:var(--lgds-surface-2); border:1px solid var(--lgds-border); border-radius:var(--radius-sm); padding:0.75rem;">
+                <div class="small muted" style="font-weight:700; text-transform:uppercase; margin-bottom:0.45rem;">Stock Quantity On Hand by Store / Warehouse Location</div>
+                <div id="sp-location-qty-grid" class="form-grid"></div>
+              </div>
+
+              <div class="row" style="justify-content:space-between;">
+                <div class="small muted" id="sp-live-margin-preview"></div>
+                <button type="submit" class="btn btn-primary">💾 Save Product to Inventory</button>
+              </div>
+            </form>
+          </div>
+        </div>
       </section>
 
       <!-- ======================== 3. NEW ORDER & DOCS ======================== -->
@@ -1129,6 +1130,6 @@
   <script defer src="../shared/units.js?v=4"></script>
   <script defer src="../shared/store.js?v=9"></script>
   <script defer src="../shared/auth.js?v=2"></script>
-  <script defer src="../supply/supply.js?v=2"></script>
+  <script defer src="../supply/supply.js?v=3"></script>
 </body>
 </html>
