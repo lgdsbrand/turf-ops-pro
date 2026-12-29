@@ -2,18 +2,29 @@
   'use strict';
 
   const TABS = [
-    { key: 'home', label: 'Home', icon: '🏠', href: '../home/index.html' },
-    { key: 'calculator', label: 'Calculator', icon: '🌱🧪', href: '../calculator/index.html' },
-    { key: 'conversion', label: 'Conversion', icon: '⚖️', href: '../conversion/index.html' },
-    { key: 'measurements', label: 'Measurements', icon: '📐', href: '../measurements/index.html' },
-    { key: 'inventory', label: 'Inventory', icon: '📦', href: '../inventory/index.html' },
-    { key: 'calendar', label: 'Calendar', icon: '📅', href: '../calendar/index.html' },
-    { key: 'records', label: 'Records', icon: '📋', href: '../records/index.html' },
-    { key: 'properties', label: 'Client Hub', icon: '🏞️', href: '../properties/index.html' },
-    { key: 'education', label: 'Info & Education', icon: '📚', href: '../education/index.html' }
+    { key: 'home', label: 'Dashboard', icon: '🏠', group: 'Operations', href: '../home/index.html' },
+    { key: 'map', label: 'US Map & Measure', icon: '🗺️', group: 'Operations', href: '../map/index.html' },
+    { key: 'properties', label: 'Client Hub', icon: '🏞️', group: 'Operations', href: '../properties/index.html' },
+    { key: 'calendar', label: 'Calendar', icon: '📅', group: 'Operations', href: '../calendar/index.html' },
+    { key: 'records', label: 'Records & Programs', icon: '📋', group: 'Operations', href: '../records/index.html' },
+    { key: 'calculator', label: 'Calculator', icon: '🌱', group: 'Tools & Stock', href: '../calculator/index.html' },
+    { key: 'measurements', label: 'Measurements', icon: '📐', group: 'Tools & Stock', href: '../measurements/index.html' },
+    { key: 'inventory', label: 'Inventory', icon: '📦', group: 'Tools & Stock', href: '../inventory/index.html' },
+    { key: 'conversion', label: 'Conversion', icon: '⚖️', group: 'Tools & Stock', href: '../conversion/index.html' },
+    { key: 'education', label: 'Info & Education', icon: '📚', group: 'Tools & Stock', href: '../education/index.html' }
+  ];
+
+  const THEME_PRESETS = [
+    { id: 'spraye', name: 'Spraye Clean', desc: 'Crisp white sidebar & vibrant pills', sidebar: '#ffffff', accent: '#16a34a', bg: '#f5f7fb' },
+    { id: 'fleetio', name: 'Fleetio Navy', desc: 'Deep navy sidebar & sky accents', sidebar: '#0f2942', accent: '#0284c7', bg: '#f5f7fb' },
+    { id: 'fieldcentral', name: 'FieldCentral Green', desc: 'Emerald sidebar & route green', sidebar: '#0b6e39', accent: '#16a34a', bg: '#f5f7fb' },
+    { id: 'turfkeeper', name: 'TurfKeeper Forest', desc: 'Dark turf forest & lime green', sidebar: '#132a17', accent: '#3f8f22', bg: '#f5f7fb' }
   ];
 
   const THEME_KEY = 'turfops_theme_v1';
+  const PRESET_KEY = 'turfops_preset_v1';
+  const DENSITY_KEY = 'turfops_density_v1';
+  const CUSTOM_COLOR_KEY = 'turfops_custom_primary_v1';
 
   function applyTheme(theme) {
     const mode = theme === 'dark' ? 'dark' : 'light';
@@ -29,8 +40,35 @@
     }
   }
 
+  function applyAppearance(opts) {
+    const o = opts || {};
+    if (o.theme) applyTheme(o.theme);
+    const preset = o.themePreset || 'spraye';
+    document.documentElement.setAttribute('data-preset', preset);
+    const density = o.uiDensity === 'compact' ? 'compact' : 'comfortable';
+    document.documentElement.setAttribute('data-density', density);
+
+    if (o.customPrimary) {
+      document.documentElement.style.setProperty('--primary', o.customPrimary);
+    } else {
+      document.documentElement.style.removeProperty('--primary');
+    }
+
+    try {
+      global.localStorage.setItem(PRESET_KEY, preset);
+      global.localStorage.setItem(DENSITY_KEY, density);
+      if (o.customPrimary) global.localStorage.setItem(CUSTOM_COLOR_KEY, o.customPrimary);
+      else global.localStorage.removeItem(CUSTOM_COLOR_KEY);
+    } catch (e) {}
+  }
+
   try {
-    applyTheme(global.localStorage.getItem(THEME_KEY) || 'light');
+    applyAppearance({
+      theme: global.localStorage.getItem(THEME_KEY) || 'light',
+      themePreset: global.localStorage.getItem(PRESET_KEY) || 'spraye',
+      uiDensity: global.localStorage.getItem(DENSITY_KEY) || 'comfortable',
+      customPrimary: global.localStorage.getItem(CUSTOM_COLOR_KEY) || ''
+    });
   } catch (e) {}
 
   function escapeHtml(str) {
@@ -56,6 +94,141 @@
     el._timer = setTimeout(function () {
       el.classList.remove('show');
     }, 2600);
+  }
+
+  function openThemeModal() {
+    const store = global.TurfStore;
+    const data = store.load();
+    let curTheme = data.theme || 'light';
+    let curPreset = data.themePreset || 'spraye';
+    let curDensity = data.uiDensity || 'comfortable';
+    let curColor = data.customPrimary || '';
+
+    let backdrop = document.getElementById('theme-studio-modal');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'theme-studio-modal';
+      backdrop.className = 'modal-backdrop';
+      document.body.appendChild(backdrop);
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop) backdrop.classList.remove('open');
+      });
+    }
+
+    function draw() {
+      const cardsHtml = THEME_PRESETS.map(function (p) {
+        const isAct = curPreset === p.id;
+        return `
+          <button type="button" class="theme-swatch-card ${isAct ? 'active' : ''}" data-preset="${p.id}">
+            <div class="theme-swatch-preview">
+              <div style="width:28%; background:${p.sidebar}; border-right:1px solid rgba(0,0,0,0.08);"></div>
+              <div style="flex:1; background:${p.bg}; padding:6px; display:flex; align-items:center; gap:4px;">
+                <span style="display:inline-block; width:14px; height:8px; border-radius:4px; background:${p.accent};"></span>
+                <span style="display:inline-block; width:26px; height:6px; border-radius:4px; background:#cbd5e1;"></span>
+              </div>
+            </div>
+            <div style="font-weight:700; font-size:0.88rem; color:var(--text);">${escapeHtml(p.name)}</div>
+            <div class="small muted">${escapeHtml(p.desc)}</div>
+          </button>
+        `;
+      }).join('');
+
+      backdrop.innerHTML = `
+        <div class="modal" style="max-width:620px;">
+          <div class="card-header">
+            <h3 class="card-title">🎨 Appearance &amp; Theme Studio</h3>
+            <button type="button" class="btn btn-sm" id="thm-close">Close</button>
+          </div>
+
+          <div class="stack" style="gap:1rem;">
+            <div>
+              <div class="small muted" style="font-weight:700; text-transform:uppercase; margin-bottom:0.45rem;">Layout &amp; Sidebar Style</div>
+              <div class="theme-swatch-grid">${cardsHtml}</div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label>Color Mode</label>
+                <div class="segmented" id="thm-mode-group">
+                  <button type="button" data-mode="light" class="${curTheme === 'light' ? 'active' : ''}" style="flex:1;">☀️ Light</button>
+                  <button type="button" data-mode="dark" class="${curTheme === 'dark' ? 'active' : ''}" style="flex:1;">🌙 Dark</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Spacing Density</label>
+                <div class="segmented" id="thm-density-group">
+                  <button type="button" data-density="comfortable" class="${curDensity === 'comfortable' ? 'active' : ''}" style="flex:1;">Comfortable</button>
+                  <button type="button" data-density="compact" class="${curDensity === 'compact' ? 'active' : ''}" style="flex:1;">Compact</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="thm-accent">Custom Primary Accent</label>
+                <div class="row">
+                  <input type="color" id="thm-accent" value="${curColor || '#16a34a'}" style="width:46px; height:36px; border:1px solid var(--border); border-radius:6px; cursor:pointer; background:transparent;" />
+                  <button type="button" class="btn btn-sm" id="thm-reset-color">Reset Default</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content:flex-end; margin-top:1.1rem;">
+            <button type="button" class="btn btn-primary" id="thm-done">Done</button>
+          </div>
+        </div>
+      `;
+
+      function saveAndApply() {
+        applyAppearance({ theme: curTheme, themePreset: curPreset, uiDensity: curDensity, customPrimary: curColor });
+        store.update(function (d) {
+          d.theme = curTheme;
+          d.themePreset = curPreset;
+          d.uiDensity = curDensity;
+          d.customPrimary = curColor;
+        });
+      }
+
+      backdrop.querySelectorAll('.theme-swatch-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          curPreset = card.dataset.preset;
+          curColor = '';
+          saveAndApply();
+          draw();
+        });
+      });
+      backdrop.querySelectorAll('#thm-mode-group button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          curTheme = btn.dataset.mode;
+          saveAndApply();
+          draw();
+        });
+      });
+      backdrop.querySelectorAll('#thm-density-group button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          curDensity = btn.dataset.density;
+          saveAndApply();
+          draw();
+        });
+      });
+      backdrop.querySelector('#thm-accent').addEventListener('input', function (e) {
+        curColor = e.target.value;
+        saveAndApply();
+      });
+      backdrop.querySelector('#thm-reset-color').addEventListener('click', function () {
+        curColor = '';
+        saveAndApply();
+        draw();
+      });
+      backdrop.querySelector('#thm-close').addEventListener('click', function () {
+        backdrop.classList.remove('open');
+      });
+      backdrop.querySelector('#thm-done').addEventListener('click', function () {
+        backdrop.classList.remove('open');
+        toast('Theme appearance saved!');
+      });
+    }
+
+    draw();
+    backdrop.classList.add('open');
   }
 
   function openBackupModal() {
@@ -226,7 +399,7 @@
     backdrop.querySelector('#cp-form').addEventListener('submit', function (e) {
       e.preventDefault();
       store.update(function (d) {
-        d.companyProfile = {
+        d.companyProfile = Object.assign({}, d.companyProfile || {}, {
           companyName: backdrop.querySelector('#cp-name').value.trim(),
           location: backdrop.querySelector('#cp-location').value.trim(),
           staffCount: Math.max(1, parseInt(backdrop.querySelector('#cp-staff').value, 10) || 1),
@@ -240,7 +413,7 @@
             other: Math.max(0, Number(backdrop.querySelector('#cp-b-other').value) || 0)
           },
           completed: true
-        };
+        });
       });
       backdrop.classList.remove('open');
       toast('Company profile saved!');
@@ -253,18 +426,22 @@
   function init(activeTabKey, onCrewChange) {
     const store = global.TurfStore;
     const data = store.load();
-    const initialTheme = data.theme || (function () {
-      try { return global.localStorage.getItem(THEME_KEY) || 'light'; } catch (e) { return 'light'; }
-    })();
-    applyTheme(initialTheme);
-
-    const header = document.createElement('header');
-    header.className = 'topbar';
+    applyAppearance({
+      theme: data.theme || 'light',
+      themePreset: data.themePreset || 'spraye',
+      uiDensity: data.uiDensity || 'comfortable',
+      customPrimary: data.customPrimary || ''
+    });
 
     const currentTab = TABS.find(function (t) { return t.key === activeTabKey; }) || TABS[0];
-    const dropdownItemsHtml = TABS.map(function (t) {
-      const isActive = t.key === activeTabKey;
-      return `<a class="page-menu-item ${isActive ? 'active' : ''}" href="${t.href}"><span>${t.icon} ${t.label}</span>${isActive ? '<span class="small">●</span>' : ''}</a>`;
+    const companySub = (data.companyProfile && data.companyProfile.companyName) || 'Turf Management SaaS';
+
+    const opsLinks = TABS.filter(function (t) { return t.group === 'Operations'; }).map(function (t) {
+      return `<a class="sidebar-link ${t.key === activeTabKey ? 'active' : ''}" href="${t.href}"><span class="s-icon">${t.icon}</span><span>${escapeHtml(t.label)}</span></a>`;
+    }).join('');
+
+    const toolLinks = TABS.filter(function (t) { return t.group === 'Tools & Stock'; }).map(function (t) {
+      return `<a class="sidebar-link ${t.key === activeTabKey ? 'active' : ''}" href="${t.href}"><span class="s-icon">${t.icon}</span><span>${escapeHtml(t.label)}</span></a>`;
     }).join('');
 
     const crewOptions = (data.crewMembers || []).map(function (name) {
@@ -272,35 +449,56 @@
       return `<option value="${escapeHtml(name)}" ${sel}>${escapeHtml(name)}</option>`;
     }).join('');
 
+    const sidebarBackdrop = document.createElement('div');
+    sidebarBackdrop.className = 'sidebar-backdrop';
+
+    const sidebar = document.createElement('aside');
+    sidebar.className = 'app-sidebar';
+    sidebar.innerHTML = `
+      <div class="sidebar-brand">
+        <a class="brand" href="../home/index.html" style="color:var(--sidebar-active-text);">
+          <span class="brand-badge">🌿</span>
+          <span>
+            <span style="color:var(--sidebar-text); font-weight:800;">TurfOps Pro</span>
+            <span class="brand-sub" id="sidebar-company-sub" style="color:var(--sidebar-muted);">${escapeHtml(companySub)}</span>
+          </span>
+        </a>
+      </div>
+      <nav class="sidebar-nav" aria-label="Primary Navigation">
+        <div class="sidebar-section-label">Operations</div>
+        ${opsLinks}
+        <div class="sidebar-section-label">Tools &amp; Supply</div>
+        ${toolLinks}
+      </nav>
+      <div class="sidebar-footer">
+        <button type="button" class="sidebar-link" id="sidebar-theme-btn" style="background:transparent; border:none; cursor:pointer; width:100%; font-family:inherit; text-align:left;">
+          <span class="s-icon">🎨</span><span>Appearance &amp; Themes</span>
+        </button>
+      </div>
+    `;
+
+    const header = document.createElement('header');
+    header.className = 'topbar';
     header.innerHTML = `
       <div class="topbar-inner">
         <div class="topbar-row">
           <div class="topbar-left">
-            <a class="brand" href="../home/index.html">
-              <span class="brand-badge">🌿</span>
-              <span>
-                TurfOps Pro
-                <span class="brand-sub">Turf • Seeding • Fertilizing</span>
-              </span>
-            </a>
-            <a class="btn btn-sm home-quick-btn ${activeTabKey === 'home' ? 'is-home' : ''}" href="../home/index.html" title="Go to Home Dashboard">🏠 Home</a>
+            <button type="button" class="sidebar-toggle-btn" id="global-sidebar-toggle" title="Toggle Navigation">☰</button>
+            <span class="topbar-page-name">${currentTab.icon} ${escapeHtml(currentTab.label)}</span>
           </div>
 
-          <div class="topbar-center">
-            <button type="button" class="page-menu-btn" id="global-page-menu-btn" aria-haspopup="true" aria-expanded="false">
-              <span>${currentTab.icon}</span>
-              <span>Pages: ${escapeHtml(currentTab.label)}</span>
-              <span style="font-size:0.75rem; opacity:0.7;">▾</span>
-            </button>
-            <div class="page-menu-dropdown" id="global-page-menu-dropdown" role="menu">
-              ${dropdownItemsHtml}
-            </div>
+          <div class="topbar-quick-pills">
+            <a class="pill-action pill-teal" href="../map/index.html">🗺 US Map &amp; Measure</a>
+            <button type="button" class="pill-action pill-amber" id="topbar-reports-btn">📊 View Reports</button>
+            <a class="pill-action pill-sky" href="../inventory/index.html">+ Add Product</a>
+            <a class="pill-action pill-blue" href="../properties/index.html">+ Add Client</a>
           </div>
 
           <div class="topbar-controls">
-            <div class="segmented" role="group" aria-label="Theme">
-              <button type="button" id="global-theme-light" class="${initialTheme === 'light' ? 'active' : ''}" style="padding:0.28rem 0.55rem; font-size:0.78rem;" title="Light Mode">☀️ Light</button>
-              <button type="button" id="global-theme-dark" class="${initialTheme === 'dark' ? 'active' : ''}" style="padding:0.28rem 0.55rem; font-size:0.78rem;" title="Dark Mode">🌙 Dark</button>
+            <button type="button" class="btn btn-sm" id="global-theme-studio-btn" title="Choose Theme & Appearance">🎨 Theme</button>
+            <div class="segmented" role="group" aria-label="Color Mode">
+              <button type="button" id="global-theme-light" class="${(data.theme || 'light') === 'light' ? 'active' : ''}" style="padding:0.26rem 0.5rem; font-size:0.78rem;" title="Light Mode">☀️</button>
+              <button type="button" id="global-theme-dark" class="${data.theme === 'dark' ? 'active' : ''}" style="padding:0.26rem 0.5rem; font-size:0.78rem;" title="Dark Mode">🌙</button>
             </div>
 
             <div class="profile-wrap">
@@ -325,6 +523,7 @@
                 </div>
 
                 <button type="button" class="btn btn-sm btn-soft" id="global-company-btn" style="width:100%;">🏢 Company Profile</button>
+                <button type="button" class="btn btn-sm btn-soft" id="global-profile-theme-btn" style="width:100%;">🎨 Appearance &amp; Themes</button>
                 <button type="button" class="btn btn-sm" id="global-backup-btn" style="width:100%;">Backup / Sync</button>
                 <button type="button" class="btn btn-sm btn-danger" id="global-signout-btn" style="width:100%; display:none;">Sign Out</button>
               </div>
@@ -335,28 +534,29 @@
     `;
 
     document.body.insertBefore(header, document.body.firstChild);
+    document.body.insertBefore(sidebar, header);
+    document.body.insertBefore(sidebarBackdrop, sidebar);
 
-    const pageMenuBtn = header.querySelector('#global-page-menu-btn');
-    const pageMenuDropdown = header.querySelector('#global-page-menu-dropdown');
+    const toggleBtn = header.querySelector('#global-sidebar-toggle');
+    function toggleSidebar() {
+      if (global.innerWidth <= 960) {
+        document.body.classList.toggle('sidebar-open');
+      } else {
+        document.body.classList.toggle('sidebar-collapsed');
+      }
+    }
+    toggleBtn.addEventListener('click', toggleSidebar);
+    sidebarBackdrop.addEventListener('click', function () {
+      document.body.classList.remove('sidebar-open');
+    });
+
     const profileBtn = header.querySelector('#global-profile-btn');
     const profileDropdown = header.querySelector('#global-profile-dropdown');
 
     function closeMenus() {
-      pageMenuDropdown.classList.remove('open');
-      pageMenuBtn.setAttribute('aria-expanded', 'false');
       profileDropdown.classList.remove('open');
       profileBtn.setAttribute('aria-expanded', 'false');
     }
-
-    pageMenuBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      const willOpen = !pageMenuDropdown.classList.contains('open');
-      closeMenus();
-      if (willOpen) {
-        pageMenuDropdown.classList.add('open');
-        pageMenuBtn.setAttribute('aria-expanded', 'true');
-      }
-    });
 
     profileBtn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -373,13 +573,33 @@
     });
 
     document.addEventListener('click', function (e) {
-      if (!pageMenuDropdown.contains(e.target) && e.target !== pageMenuBtn &&
-          !profileDropdown.contains(e.target) && e.target !== profileBtn) {
+      if (!profileDropdown.contains(e.target) && e.target !== profileBtn) {
         closeMenus();
       }
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeMenus();
+      if (e.key === 'Escape') {
+        closeMenus();
+        document.body.classList.remove('sidebar-open');
+      }
+    });
+
+    header.querySelector('#topbar-reports-btn').addEventListener('click', function () {
+      if (global.TurfReports && typeof global.TurfReports.openReportModal === 'function') {
+        global.TurfReports.openReportModal({ preset: 'weekly' });
+      } else {
+        global.location.href = '../records/index.html';
+      }
+    });
+
+    header.querySelector('#global-theme-studio-btn').addEventListener('click', openThemeModal);
+    header.querySelector('#global-profile-theme-btn').addEventListener('click', function () {
+      closeMenus();
+      openThemeModal();
+    });
+    sidebar.querySelector('#sidebar-theme-btn').addEventListener('click', function () {
+      document.body.classList.remove('sidebar-open');
+      openThemeModal();
     });
 
     header.querySelector('#global-theme-light').addEventListener('click', function () {
@@ -430,7 +650,16 @@
 
     global.addEventListener('turfops:synced', function () {
       const latest = store.load();
-      if (latest.theme) applyTheme(latest.theme);
+      applyAppearance({
+        theme: latest.theme || 'light',
+        themePreset: latest.themePreset || 'spraye',
+        uiDensity: latest.uiDensity || 'comfortable',
+        customPrimary: latest.customPrimary || ''
+      });
+      const subEl = document.getElementById('sidebar-company-sub');
+      if (subEl) {
+        subEl.textContent = (latest.companyProfile && latest.companyProfile.companyName) || 'Turf Management SaaS';
+      }
       const opts = (latest.crewMembers || []).map(function (name) {
         const sel = name === latest.activeCrewMember ? 'selected' : '';
         return `<option value="${escapeHtml(name)}" ${sel}>${escapeHtml(name)}</option>`;
@@ -470,6 +699,7 @@
     toast,
     escapeHtml,
     setAccountInfo,
-    openCompanyProfileModal
+    openCompanyProfileModal,
+    openThemeModal
   };
 })(window);

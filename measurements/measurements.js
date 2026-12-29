@@ -127,8 +127,11 @@
 
   function updateLinks() {
     const suffix = activePropId ? `?propertyId=${encodeURIComponent(activePropId)}` : '';
-    document.getElementById('meas-to-seed').href = `../seeding/index.html${suffix}`;
-    document.getElementById('meas-to-fert').href = `../fertilizing/index.html${suffix}`;
+    const mapSuffix = activePropId ? `?propertyId=${encodeURIComponent(activePropId)}` : '';
+    document.getElementById('meas-to-seed').href = `../calculator/index.html${suffix ? suffix + '&mode=seeding' : '?mode=seeding'}`;
+    document.getElementById('meas-to-fert').href = `../calculator/index.html${suffix ? suffix + '&mode=granular' : '?mode=granular'}`;
+    const mapEl = document.getElementById('meas-to-map');
+    if (mapEl) mapEl.href = `../map/index.html${mapSuffix}`;
   }
 
   function render() {

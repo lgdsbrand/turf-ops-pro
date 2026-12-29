@@ -147,6 +147,7 @@
           ${p.notes ? `<p class="small muted" style="margin:0.5rem 0;">📝 ${esc(p.notes)}</p>` : ''}
 
           <div class="row" style="margin-top:0.75rem;">
+            <a class="btn btn-sm btn-soft" href="../map/index.html?propertyId=${encodeURIComponent(p.id)}">🗺️ Map</a>
             <a class="btn btn-sm btn-soft" href="../measurements/index.html?propertyId=${encodeURIComponent(p.id)}">Measure</a>
             <a class="btn btn-sm btn-soft" href="../calculator/index.html?propertyId=${encodeURIComponent(p.id)}">🌱🧪 Calc</a>
             <button type="button" class="btn btn-sm btn-soft prop-history-btn" data-id="${esc(p.id)}">📜 App History</button>

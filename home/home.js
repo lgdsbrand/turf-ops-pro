@@ -96,12 +96,17 @@
     const lowStock = data.inventory.filter(function (i) {
       return Number(i.quantity) <= Number(i.lowStockThreshold || 0);
     }).length;
+    const overdueCount = data.todos.filter(function (t) {
+      if (t.done) return false;
+      const target = t.dueDate || t.date;
+      return target && target < today;
+    }).length;
 
     document.getElementById('home-kpis').innerHTML = `
-      <div class="kpi">
-        <div class="kpi-label">Today's To-Dos</div>
-        <div class="kpi-value">${doneCount} / ${todayTodos.length}</div>
-        <div class="kpi-note">${todayTodos.length - doneCount} remaining for ${esc(today)}</div>
+      <div class="kpi ${overdueCount > 0 ? 'kpi-alert' : ''}">
+        <div class="kpi-label">${overdueCount > 0 ? 'Overdue Tasks' : "Today's To-Dos"}</div>
+        <div class="kpi-value" style="color:${overdueCount > 0 ? 'var(--danger)' : 'var(--text)'};">${overdueCount > 0 ? overdueCount : `${doneCount} / ${todayTodos.length}`}</div>
+        <div class="kpi-note">${overdueCount > 0 ? `${doneCount}/${todayTodos.length} done today` : `${todayTodos.length - doneCount} remaining for ${esc(today)}`}</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Scheduled Today</div>

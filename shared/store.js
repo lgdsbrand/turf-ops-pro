@@ -26,6 +26,8 @@
       activeCrewMember: 'Owner',
       crewMembers: ['Owner'],
       theme: 'light',
+      themePreset: 'spraye',
+      uiDensity: 'comfortable',
       weatherLocation: null,
       weatherUnit: 'F',
       companyProfile: {
@@ -45,6 +47,7 @@
       },
       programs: [],
       inventoryUsage: [],
+      mapPins: [],
       properties: [],
       inventory: [],
       todos: [],
@@ -289,6 +292,44 @@
     });
   }
 
+  function getMapPins() {
+    return load().mapPins || [];
+  }
+
+  function upsertMapPin(pin) {
+    let saved = null;
+    update(function (d) {
+      if (!Array.isArray(d.mapPins)) d.mapPins = [];
+      const existingIdx = pin.id ? d.mapPins.findIndex(function (x) { return x.id === pin.id; }) : -1;
+      if (existingIdx >= 0) {
+        saved = Object.assign({}, d.mapPins[existingIdx], pin, { updatedAt: todayISO(0) });
+        d.mapPins[existingIdx] = saved;
+      } else {
+        saved = Object.assign({
+          id: uid('pin'),
+          label: 'Mow Stop',
+          address: '',
+          propertyId: '',
+          serviceSide: 'mowing',
+          status: 'scheduled',
+          crew: d.activeCrewMember || 'Owner',
+          notes: '',
+          lat: 0,
+          lng: 0,
+          createdAt: todayISO(0)
+        }, pin);
+        d.mapPins.push(saved);
+      }
+    });
+    return saved;
+  }
+
+  function deleteMapPin(id) {
+    update(function (d) {
+      d.mapPins = (d.mapPins || []).filter(function (x) { return x.id !== id; });
+    });
+  }
+
   function exportJSON() {
     return JSON.stringify(load(), null, 2);
   }
@@ -335,6 +376,9 @@
     addCalendarEvent,
     updateCalendarEvent,
     deleteCalendarEvent,
+    getMapPins,
+    upsertMapPin,
+    deleteMapPin,
     exportJSON,
     importJSON,
     resetDemoData,

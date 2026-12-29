@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>US Map &amp; Measure — TurfOps Pro</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+  <link rel="stylesheet" href="../shared/styles.css?v=8" />
+  <style>
+    .map-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(310px, 1fr);
+      gap: 1.1rem;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .map-shell { grid-template-columns: 1fr; }
+    }
+    #turf-map {
+      width: 100%;
+      height: 580px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #dce7de;
+      z-index: 1;
+    }
+    @media (max-width: 720px) {
+      #turf-map { height: 420px; }
+    }
+    .pin-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    }
+    .pin-marker span {
+      transform: rotate(45deg);
+    }
+    .map-search-results {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-top: 0.5rem;
+    }
+    .map-search-hit {
+      text-align: left;
+      padding: 0.45rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.83rem;
+      cursor: pointer;
+    }
+    .map-search-hit:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">🗺️ US Satellite Map, Lawn Measure &amp; Mow Routes</h1>
+        <p class="page-subtitle">Search any US address, trace grass vs. house/bed exclusions on satellite imagery, and pin houses for your mowing &amp; spray routes.</p>
+      </div>
+      <div class="row">
+        <div class="segmented" id="map-layer-tabs">
+          <button type="button" data-layer="hybrid" class="active">🛰 Hybrid</button>
+          <button type="button" data-layer="satellite">🛰 Satellite</button>
+          <button type="button" data-layer="streets">🗺 Streets</button>
+        </div>
+        <button type="button" class="btn btn-soft" id="map-loc-btn">📍 My Location</button>
+      </div>
+    </div>
+
+    <!-- Address Search & Active Client Strip -->
+    <section class="card" style="margin-bottom:1.1rem;">
+      <form id="map-search-form" class="row" style="gap:0.6rem;">
+        <input type="search" id="map-addr-input" class="input" placeholder="Search any US street address, city, or ZIP (e.g., 1600 Pennsylvania Ave, Washington DC)..." style="flex:1; min-width:240px;" required />
+        <button type="submit" class="btn btn-primary" id="map-addr-btn">🔍 Fly to US Address</button>
+        <button type="button" class="btn btn-soft" id="map-pin-search-btn" style="display:none;">📍 Pin This House</button>
+      </form>
+      <div id="map-search-results" class="map-search-results"></div>
+    </section>
+
+    <section class="map-shell">
+      <!-- Left: Interactive Satellite Map + Toolbar -->
+      <div class="card stack" style="gap:0.75rem;">
+        <div class="row" style="justify-content:space-between;">
+          <div class="row" style="gap:0.45rem;">
+            <button type="button" class="btn btn-primary btn-sm" id="map-draw-turf-btn">🟩 + Draw Lawn Area</button>
+            <button type="button" class="btn btn-danger btn-sm" id="map-draw-excl-btn">🟥 − Draw House / Bed Exclusion</button>
+            <button type="button" class="btn btn-soft btn-sm" id="map-drop-pin-btn">📍 Drop House / Mow Pin</button>
+          </div>
+          <span class="small muted" id="map-mode-hint">Choose a tool or use map controls to trace a yard.</span>
+        </div>
+
+        <div id="turf-map"></div>
+
+        <!-- Measured Totals Strip -->
+        <div class="grid grid-3" id="map-measure-kpis"></div>
+      </div>
+
+      <!-- Right: Client Measure Save + Mow Route Pin Manager -->
+      <div class="stack">
+        <!-- Save Lawn Measurements Card -->
+        <div class="card stack">
+          <div class="card-header" style="margin-bottom:0.25rem;">
+            <h2 class="card-title">📐 Yard Measurement Breakdown</h2>
+            <button type="button" class="btn btn-sm" id="map-clear-shapes-btn">Clear Shapes</button>
+          </div>
+
+          <div class="field">
+            <label for="map-client-select">Link to Client (Optional)</label>
+            <select id="map-client-select" class="input"></select>
+          </div>
+
+          <div id="map-shapes-list" class="stack" style="max-height:190px; overflow-y:auto;"></div>
+
+          <div class="row">
+            <button type="button" class="btn btn-primary btn-sm" id="map-save-client-btn" style="flex:1;">💾 Save Net Turf to Client</button>
+            <a class="btn btn-soft btn-sm" id="map-to-calc-btn" href="../calculator/index.html">🌱🧪 Open in Calc</a>
+          </div>
+        </div>
+
+        <!-- Houses to Mow / Route Pins Card -->
+        <div class="card stack">
+          <div class="card-header" style="margin-bottom:0.25rem;">
+            <h2 class="card-title">📍 Marked Houses &amp; Mow Route</h2>
+            <button type="button" class="btn btn-sm btn-soft" id="map-geocode-clients-btn" title="Place pins for saved Client Hub addresses">Sync Clients</button>
+          </div>
+
+          <form id="map-pin-form" class="stack" style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.7rem; display:none;">
+            <div class="small" style="font-weight:700;">Add / Edit House Pin (<span id="pin-coords-label"></span>)</div>
+            <input type="hidden" id="pin-id" />
+            <input type="hidden" id="pin-lat" />
+            <input type="hidden" id="pin-lng" />
+            <div class="form-grid">
+              <div class="field">
+                <label for="pin-label">House / Client Label *</label>
+                <input type="text" id="pin-label" class="input" placeholder="e.g., Miller Residence" required />
+              </div>
+              <div class="field">
+                <label for="pin-service">Service Type</label>
+                <select id="pin-service" class="input">
+                  <option value="mowing">Mowing / Lawncare</option>
+                  <option value="pest">Fert / Pest Apps</option>
+                  <option value="both">Both (Mow + Apps)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="pin-address">Street Address</label>
+                <input type="text" id="pin-address" class="input" placeholder="123 Oak St" />
+              </div>
+              <div class="field">
+                <label for="pin-crew">Assigned Crew</label>
+                <select id="pin-crew" class="input"></select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="pin-notes">Mow / Gate Notes</label>
+              <input type="text" id="pin-notes" class="input" placeholder="e.g., Back gate code 4410, mulching deck" />
+            </div>
+            <div class="row" style="justify-content:flex-end;">
+              <button type="button" class="btn btn-sm" id="pin-cancel-btn">Cancel</button>
+              <button type="submit" class="btn btn-primary btn-sm">Save Pin</button>
+            </div>
+          </form>
+
+          <div class="row" style="justify-content:space-between;">
+            <div class="segmented" id="pin-filter-tabs">
+              <button type="button" data-pfilter="all" class="active">All</button>
+              <button type="button" data-pfilter="mowing">Mow</button>
+              <button type="button" data-pfilter="pest">Apps</button>
+            </div>
+            <span class="small muted" id="pin-count-label"></span>
+          </div>
+
+          <div id="map-pins-list" class="stack" style="max-height:280px; overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script defer src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+  <script defer src="../shared/units.js?v=4"></script>
+  <script defer src="../shared/store.js?v=8"></script>
+  <script defer src="../shared/layout.js?v=8"></script>
+  <script defer src="../shared/reports.js?v=1"></script>
+  <script defer src="../shared/auth.js?v=1"></script>
+  <script defer src="../map/map.js?v=1"></script>
+</body>
+</html>
