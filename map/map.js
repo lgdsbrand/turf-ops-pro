@@ -47,6 +47,7 @@
     });
     baseLayers[key].addTo(map);
     activeLayerKey = key;
+    setTimeout(function () { map.invalidateSize({ animate: false }); }, 40);
     document.querySelectorAll('#map-layer-tabs button').forEach(function (btn) {
       btn.classList.toggle('active', btn.dataset.layer === key);
     });
@@ -350,23 +351,23 @@
 
     const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Imagery © Esri',
-      maxNativeZoom: 19,
+      maxNativeZoom: 18,
       maxZoom: 21
     });
 
     const esriRoadsOverlay = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 19,
+      maxNativeZoom: 18,
       maxZoom: 21
     });
 
     const esriPlacesOverlay = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 19,
+      maxNativeZoom: 18,
       maxZoom: 21
     });
 
     const hybridSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Imagery © Esri',
-      maxNativeZoom: 19,
+      maxNativeZoom: 18,
       maxZoom: 21
     });
 
@@ -437,18 +438,54 @@
       openPinForm({ lat: e.latlng.lat, lng: e.latlng.lng });
     });
 
-    // Fly to user's saved weather location if no client selected & no query param
-    const paramProp = store.getQueryParam('propertyId');
-    const data = store.load();
-    if (paramProp) {
-      document.getElementById('map-client-select').value = paramProp;
-      loadClientPolygons(paramProp);
-    } else if (data.weatherLocation && data.weatherLocation.lat && data.weatherLocation.lon) {
-      map.setView([data.weatherLocation.lat, data.weatherLocation.lon], 13);
-    } else if ((data.mapPins || []).length) {
-      const first = data.mapPins[0];
-      map.setView([Number(first.lat), Number(first.lng)], 13);
+    // Fix Leaflet rendering 1/4 screen when initialized while auth-gate hid <main.page>
+    function applyInitialView() {
+      const paramProp = store.getQueryParam('propertyId');
+      const data = store.load();
+      if (paramProp) {
+        document.getElementById('map-client-select').value = paramProp;
+        loadClientPolygons(paramProp);
+      } else if (data.weatherLocation && data.weatherLocation.lat && data.weatherLocation.lon) {
+        map.setView([data.weatherLocation.lat, data.weatherLocation.lon], 13);
+      } else if ((data.mapPins || []).length) {
+        const first = data.mapPins[0];
+        map.setView([Number(first.lat), Number(first.lng)], 13);
+      }
     }
+
+    let resizeTimer = null;
+    let didInitialSize = false;
+    function syncMapSize() {
+      const el = document.getElementById('turf-map');
+      if (!el || !map || el.clientWidth === 0 || el.clientHeight === 0) return;
+      map.invalidateSize({ animate: false });
+      if (!didInitialSize) {
+        didInitialSize = true;
+        applyInitialView();
+      }
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(syncMapSize, 60);
+      });
+      ro.observe(document.getElementById('turf-map'));
+    }
+
+    const mo = new MutationObserver(function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(syncMapSize, 80);
+    });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(syncMapSize, 80);
+    });
+
+    // Run immediately if already unlocked, or once after layout settles
+    setTimeout(syncMapSize, 120);
   }
 
   document.addEventListener('DOMContentLoaded', function () {
