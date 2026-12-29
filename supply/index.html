@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supply &amp; Sales HQ — TurfOps Pro</title>
+  <link rel="stylesheet" href="../shared/styles.css?v=9" />
+  <style>
+    .supply-subnav {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.15rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .supply-tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 0.5rem 0.9rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: background 0.14s, color 0.14s;
+    }
+    .supply-tab-btn:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .supply-tab-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .supply-panel { display: none; }
+    .supply-panel.active { display: block; }
+    .progress-bar-wrap {
+      height: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.35rem;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+    }
+    .margin-warn {
+      color: var(--danger);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div id="supply-owner-guard" style="display:none;" class="card stack">
+      <h2 class="card-title">🔒 Owner Profile Required</h2>
+      <p class="muted" style="margin:0;">This Sales, Supply Inventory &amp; Order Management platform is restricted to the site owner profile.</p>
+      <div class="row">
+        <a class="btn btn-primary" href="../home/index.html">← Return to Home Dashboard</a>
+      </div>
+    </div>
+
+    <div id="supply-app" style="display:none;">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">🏬 Supply, Sales &amp; Profit HQ</h1>
+          <p class="page-subtitle">Owner-only multi-store inventory, purchasing, customer orders, loading tickets, salesman goals, and profit analytics.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-soft" id="sup-quick-new-order">+ New Order</button>
+          <button type="button" class="btn btn-soft" id="sup-daily-email-btn">📧 Daily Order Report</button>
+          <button type="button" class="btn" id="sup-export-all-csv">⬇ Export Sales CSV</button>
+        </div>
+      </div>
+
+      <!-- Sub-Navigation Tabs -->
+      <nav class="supply-subnav" id="supply-subnav" role="tablist">
+        <button type="button" class="supply-tab-btn active" data-stab="dashboard">📊 Dashboard</button>
+        <button type="button" class="supply-tab-btn" data-stab="inventory">📦 Inventory &amp; Stores</button>
+        <button type="button" class="supply-tab-btn" data-stab="new-order">🛒 New Order</button>
+        <button type="button" class="supply-tab-btn" data-stab="orders">🚚 Orders &amp; Tracking</button>
+        <button type="button" class="supply-tab-btn" data-stab="purchasing">📥 Purchasing &amp; Receiving</button>
+        <button type="button" class="supply-tab-btn" data-stab="customers">👥 Customers &amp; Salesmen</button>
+        <button type="button" class="supply-tab-btn" data-stab="reports">📈 Reports &amp; Forecasting</button>
+      </nav>
+
+      <!-- ======================== 1. DASHBOARD ======================== -->
+      <section class="supply-panel active" id="stab-dashboard">
+        <section class="grid grid-4" id="dash-kpis" style="margin-bottom:1.15rem;"></section>
+
+        <div class="grid grid-2" style="margin-bottom:1.15rem;">
+          <div class="card stack">
+            <div class="card-header">
+              <h2 class="card-title">🏆 Salesman Goals, Profits &amp; Invoices</h2>
+              <button type="button" class="btn btn-sm btn-soft" id="dash-manage-reps-btn">Manage Salesmen</button>
+            </div>
+            <div id="dash-salesmen-list" class="stack"></div>
+          </div>
+
+          <div class="card stack">
+            <div class="card-header">
+              <h2 class="card-title">💵 Paid vs. Unpaid Invoices &amp; Fulfillment</h2>
+              <button type="button" class="btn btn-sm" id="dash-view-unpaid-btn">View All Orders</button>
+            </div>
+            <div id="dash-invoices-summary" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="card stack">
+            <div class="card-header">
+              <h2 class="card-title">📦 Stock &amp; Margin Alerts</h2>
+              <button type="button" class="btn btn-sm" id="dash-go-inv-btn">Open Inventory</button>
+            </div>
+            <div id="dash-stock-alerts" class="stack"></div>
+          </div>
+
+          <div class="card stack">
+            <div class="card-header">
+              <h2 class="card-title">🛒 Recent Customer Orders</h2>
+            </div>
+            <div id="dash-recent-orders" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================== 2. INVENTORY & STORES ======================== -->
+      <section class="supply-panel" id="stab-inventory">
+        <section class="grid grid-4" id="sup-inv-kpis" style="margin-bottom:1.15rem;"></section>
+
+        <!-- Store / Warehouse Locations Manager -->
+        <section class="card stack" style="margin-bottom:1.15rem;">
+          <div class="card-header">
+            <h2 class="card-title">🏪 Store &amp; Warehouse Locations</h2>
+            <form id="sup-loc-form" class="row" style="gap:0.45rem;">
+              <input type="text" id="sup-loc-name" class="input" placeholder="New store/yard name (e.g., South Yard)" style="width:220px;" required />
+              <input type="text" id="sup-loc-addr" class="input" placeholder="City / address (optional)" style="width:190px;" />
+              <button type="submit" class="btn btn-primary btn-sm">+ Add Store Location</button>
+            </form>
+          </div>
+          <div id="sup-loc-pills" class="row"></div>
+        </section>
+
+        <!-- Add / Edit Product Form -->
+        <section class="card stack" style="margin-bottom:1.15rem;">
+          <div class="card-header">
+            <h2 class="card-title" id="sup-prod-form-title">➕ Add Product to Stock Catalog</h2>
+            <div class="row">
+              <label class="btn btn-sm btn-soft" style="cursor:pointer;">
+                📥 Import CSV
+                <input type="file" id="sup-csv-import" accept=".csv,text/csv" style="display:none;" />
+              </label>
+              <button type="button" class="btn btn-sm" id="sup-csv-export">⬇ Export Inventory CSV</button>
+              <button type="button" class="btn btn-sm" id="sup-prod-cancel" style="display:none;">Cancel Edit</button>
+            </div>
+          </div>
+
+          <form id="sup-prod-form" class="stack">
+            <input type="hidden" id="sp-id" />
+            <div class="form-grid">
+              <div class="field">
+                <label for="sp-sku">SKU / Product ID *</label>
+                <input type="text" id="sp-sku" class="input" placeholder="e.g., FERT-24011-50" required />
+              </div>
+              <div class="field">
+                <label for="sp-name">Product Name *</label>
+                <input type="text" id="sp-name" class="input" placeholder="e.g., ProTurf 24-0-11 50lb Bag" required />
+              </div>
+              <div class="field">
+                <label for="sp-cat">Category</label>
+                <select id="sp-cat" class="input">
+                  <option value="Fertilizer">Fertilizer</option>
+                  <option value="Grass Seed">Grass Seed</option>
+                  <option value="Weed / Pest Control">Weed / Pest Control</option>
+                  <option value="Mulch &amp; Soil">Mulch &amp; Soil</option>
+                  <option value="Rock &amp; Stone">Rock &amp; Stone</option>
+                  <option value="Ice Melt / Salt">Ice Melt / Salt</option>
+                  <option value="Parts &amp; Equipment">Parts &amp; Equipment</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sp-barcode">Barcode / UPC (Optional)</label>
+                <input type="text" id="sp-barcode" class="input" placeholder="Scan or enter UPC" />
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="sp-cost">Purchase Unit Cost ($)</label>
+                <input type="number" id="sp-cost" class="input" min="0" step="0.01" value="22.00" />
+              </div>
+              <div class="field">
+                <label for="sp-landed">Landed Cost w/ Freight ($)</label>
+                <input type="number" id="sp-landed" class="input" min="0" step="0.01" value="24.00" />
+              </div>
+              <div class="field">
+                <label for="sp-price">Standard Selling Price ($)</label>
+                <input type="number" id="sp-price" class="input" min="0" step="0.01" value="39.99" />
+              </div>
+              <div class="field">
+                <label for="sp-min-margin">Min Margin Warning (%)</label>
+                <input type="number" id="sp-min-margin" class="input" min="0" max="95" step="1" value="20" />
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="sp-reorder">Reorder Point (Qty)</label>
+                <input type="number" id="sp-reorder" class="input" min="0" step="1" value="10" />
+              </div>
+              <div class="field">
+                <label for="sp-supplier">Primary Supplier</label>
+                <input type="text" id="sp-supplier" class="input" placeholder="e.g., SiteOne / Harrell's" />
+              </div>
+              <div class="field">
+                <label for="sp-last-purch">Last Purchase Date</label>
+                <input type="date" id="sp-last-purch" class="input" />
+              </div>
+              <div class="field">
+                <label for="sp-unit-label">Selling Unit (bag, pallet, ton)</label>
+                <input type="text" id="sp-unit-label" class="input" value="bag" placeholder="bag / jug / ton / unit" />
+              </div>
+            </div>
+
+            <!-- Per-Store Stock Inputs -->
+            <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem;">
+              <div class="small muted" style="font-weight:700; text-transform:uppercase; margin-bottom:0.45rem;">Stock Quantity On Hand by Store / Warehouse Location</div>
+              <div id="sp-location-qty-grid" class="form-grid"></div>
+            </div>
+
+            <div class="row" style="justify-content:space-between;">
+              <div class="small muted" id="sp-live-margin-preview"></div>
+              <button type="submit" class="btn btn-primary">💾 Save Product to Inventory</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Inventory Table -->
+        <section class="card stack">
+          <div class="card-header">
+            <h2 class="card-title">Inventory Catalog &amp; Store Stock Levels</h2>
+            <div class="row">
+              <input type="search" id="sup-inv-search" class="input" placeholder="Search SKU, name, barcode, supplier..." style="width:230px;" />
+              <select id="sup-inv-filter-loc" class="input" style="width:auto;"></select>
+              <select id="sup-inv-filter-cat" class="input" style="width:auto;">
+                <option value="all">All Categories</option>
+                <option value="Fertilizer">Fertilizer</option>
+                <option value="Grass Seed">Grass Seed</option>
+                <option value="Weed / Pest Control">Weed / Pest Control</option>
+                <option value="Mulch &amp; Soil">Mulch &amp; Soil</option>
+                <option value="Rock &amp; Stone">Rock &amp; Stone</option>
+                <option value="Ice Melt / Salt">Ice Melt / Salt</option>
+                <option value="Parts &amp; Equipment">Parts &amp; Equipment</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU / Product</th>
+                  <th>Store Stock Breakdown</th>
+                  <th class="num">On Hand</th>
+                  <th class="num">Reserved</th>
+                  <th class="num">Available</th>
+                  <th class="num">Sold</th>
+                  <th class="num">Cost / Landed</th>
+                  <th class="num">Sell Price</th>
+                  <th class="num">Profit &amp; Margin</th>
+                  <th>Supplier / Reorder</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="sup-inv-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ======================== 3. NEW ORDER & DOCS ======================== -->
+      <section class="supply-panel" id="stab-new-order">
+        <div class="card stack">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="no-form-title">🛒 Create Customer Sales Order / Quote</h2>
+              <div class="small muted">Add multiple products, apply contractor pricing, check margins, and generate both a Customer Order Form &amp; Employee Loading Ticket.</div>
+            </div>
+            <button type="button" class="btn btn-sm" id="no-clear-btn">Clear Order</button>
+          </div>
+
+          <form id="sup-order-form" class="stack">
+            <input type="hidden" id="no-id" />
+            <div class="form-grid">
+              <div class="field">
+                <label for="no-customer">Customer *</label>
+                <select id="no-customer" class="input" required></select>
+              </div>
+              <div class="field">
+                <label for="no-salesman">Salesman / Rep</label>
+                <select id="no-salesman" class="input"></select>
+              </div>
+              <div class="field">
+                <label for="no-location">Fulfilling Store / Warehouse</label>
+                <select id="no-location" class="input"></select>
+              </div>
+              <div class="field">
+                <label for="no-date">Order Date</label>
+                <input type="date" id="no-date" class="input" required />
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="no-fulfillment">Fulfillment Type</label>
+                <select id="no-fulfillment" class="input">
+                  <option value="pickup">Customer Pickup</option>
+                  <option value="delivery">Delivery</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="no-delivery-date">Pickup / Delivery Date</label>
+                <input type="date" id="no-delivery-date" class="input" />
+              </div>
+              <div class="field">
+                <label for="no-driver">Driver / Loader Assigned</label>
+                <input type="text" id="no-driver" class="input" placeholder="e.g., Mike T." />
+              </div>
+              <div class="field">
+                <label for="no-delivery-fee">Delivery Fee ($)</label>
+                <input type="number" id="no-delivery-fee" class="input" min="0" step="0.01" value="0.00" />
+              </div>
+            </div>
+
+            <!-- Add Line Item Box -->
+            <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.85rem;">
+              <div class="small muted" style="font-weight:700; text-transform:uppercase; margin-bottom:0.5rem;">Add Products to Order</div>
+              <div class="form-grid" style="align-items:end;">
+                <div class="field">
+                  <label for="no-item-prod">Lookup Product</label>
+                  <select id="no-item-prod" class="input"></select>
+                </div>
+                <div class="field">
+                  <label for="no-item-qty">Qty Ordered</label>
+                  <input type="number" id="no-item-qty" class="input" min="0.01" step="any" value="1" />
+                </div>
+                <div class="field">
+                  <label for="no-item-loaded">Qty Fulfilled / Loaded Now</label>
+                  <input type="number" id="no-item-loaded" class="input" min="0" step="any" value="1" />
+                </div>
+                <div class="field">
+                  <label for="no-item-price">Unit Sell Price ($)</label>
+                  <div class="input-group">
+                    <input type="number" id="no-item-price" class="input" min="0" step="0.01" value="0" />
+                    <button type="button" class="btn btn-primary" id="no-add-line-btn">+ Add Item</button>
+                  </div>
+                </div>
+              </div>
+              <div id="no-margin-warning" class="small margin-warn" style="margin-top:0.4rem;"></div>
+              <div id="no-lines-wrap" class="table-wrap" style="margin-top:0.7rem;"></div>
+            </div>
+
+            <div class="grid grid-2" style="align-items:start;">
+              <div class="stack">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="no-discount-pct">Contractor Discount (%)</label>
+                    <input type="number" id="no-discount-pct" class="input" min="0" max="90" step="0.5" value="0" />
+                  </div>
+                  <div class="field">
+                    <label for="no-status">Order Status</label>
+                    <select id="no-status" class="input">
+                      <option value="pending">Pending</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="ready">Ready for Pickup</option>
+                      <option value="delivered">Delivered / Picked Up</option>
+                      <option value="invoiced">Invoiced</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="no-pay-status">Payment Status</label>
+                    <select id="no-pay-status" class="input">
+                      <option value="unpaid">Unpaid</option>
+                      <option value="partial">Partial Paid</option>
+                      <option value="paid">Paid in Full</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="no-pay-method">Payment Method</label>
+                    <select id="no-pay-method" class="input">
+                      <option value="Invoice / Net 30">Invoice / Net 30</option>
+                      <option value="Check">Check</option>
+                      <option value="Card">Card</option>
+                      <option value="Cash">Cash</option>
+                      <option value="ACH / Digital">ACH / Digital</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="no-notes">Customer &amp; Loading Notes</label>
+                  <input type="text" id="no-notes" class="input" placeholder="e.g., Wrap pallet for rain, call 30 mins prior to drop-off" />
+                </div>
+              </div>
+
+              <div class="result-panel" id="no-totals-panel"></div>
+            </div>
+
+            <div class="row" style="justify-content:flex-end; gap:0.6rem;">
+              <button type="button" class="btn btn-soft" id="no-preview-cust-btn">📄 Customer Order Form</button>
+              <button type="button" class="btn btn-soft" id="no-preview-load-btn">🚚 Employee Loading Form</button>
+              <button type="submit" class="btn btn-primary">💾 Save Order</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ======================== 4. ORDERS & TRACKING ======================== -->
+      <section class="supply-panel" id="stab-orders">
+        <div class="card stack">
+          <div class="card-header">
+            <h2 class="card-title">🚚 Order Tracking, Fulfillment &amp; Invoices</h2>
+            <div class="row">
+              <input type="search" id="ord-search" class="input" placeholder="Search order #, customer, product..." style="width:200px;" />
+              <select id="ord-filter-status" class="input" style="width:auto;">
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="ready">Ready for Pickup</option>
+                <option value="delivered">Delivered / Picked Up</option>
+                <option value="invoiced">Invoiced</option>
+                <option value="cancelled">Cancelled / Returned</option>
+              </select>
+              <select id="ord-filter-pay" class="input" style="width:auto;">
+                <option value="all">All Payments</option>
+                <option value="paid">Paid</option>
+                <option value="unpaid">Unpaid / Open</option>
+              </select>
+              <select id="ord-filter-rep" class="input" style="width:auto;"></select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order # / Date</th>
+                  <th>Customer &amp; Fulfillment</th>
+                  <th>Items &amp; Store</th>
+                  <th>Salesman</th>
+                  <th class="num">Total / Profit</th>
+                  <th>Status</th>
+                  <th>Payment</th>
+                  <th>Forms &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ord-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================== 5. PURCHASING & RECEIVING ======================== -->
+      <section class="supply-panel" id="stab-purchasing">
+        <div class="card stack" style="margin-bottom:1.15rem;">
+          <div class="card-header">
+            <h2 class="card-title">📥 Record Supplier Purchase Order &amp; Receiving</h2>
+          </div>
+
+          <form id="sup-po-form" class="stack">
+            <div class="form-grid">
+              <div class="field">
+                <label for="po-supplier">Supplier Name *</label>
+                <input type="text" id="po-supplier" class="input" placeholder="e.g., SiteOne Landscape Supply" required />
+              </div>
+              <div class="field">
+                <label for="po-invoice">Supplier Invoice #</label>
+                <input type="text" id="po-invoice" class="input" placeholder="e.g., INV-88412" />
+              </div>
+              <div class="field">
+                <label for="po-location">Receiving Store / Warehouse</label>
+                <select id="po-location" class="input"></select>
+              </div>
+              <div class="field">
+                <label for="po-order-date">Order Date</label>
+                <input type="date" id="po-order-date" class="input" />
+              </div>
+              <div class="field">
+                <label for="po-arrival-date">Arrival / Expected Date</label>
+                <input type="date" id="po-arrival-date" class="input" />
+              </div>
+              <div class="field">
+                <label for="po-freight">Freight / Shipping Cost ($)</label>
+                <input type="number" id="po-freight" class="input" min="0" step="0.01" value="0" />
+              </div>
+            </div>
+
+            <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem;">
+              <div class="small muted" style="font-weight:700; text-transform:uppercase; margin-bottom:0.45rem;">Add Purchased Items</div>
+              <div class="form-grid" style="align-items:end;">
+                <div class="field">
+                  <label for="po-item-prod">Product</label>
+                  <select id="po-item-prod" class="input"></select>
+                </div>
+                <div class="field">
+                  <label for="po-item-qty">Qty Ordered</label>
+                  <input type="number" id="po-item-qty" class="input" min="1" step="1" value="20" />
+                </div>
+                <div class="field">
+                  <label for="po-item-cost">Unit Purchase Cost ($)</label>
+                  <div class="input-group">
+                    <input type="number" id="po-item-cost" class="input" min="0" step="0.01" value="0" />
+                    <button type="button" class="btn btn-primary" id="po-add-line-btn">+ Add Line</button>
+                  </div>
+                </div>
+              </div>
+              <div id="po-lines-list" class="stack" style="margin-top:0.65rem;"></div>
+            </div>
+
+            <div class="row" style="justify-content:space-between;">
+              <label class="row small" style="cursor:pointer;">
+                <input type="checkbox" id="po-receive-now" checked />
+                <strong>Mark as Received Now (adds stock to Store &amp; updates Landed Unit Cost)</strong>
+              </label>
+              <button type="submit" class="btn btn-primary">💾 Save Purchase Order</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card stack">
+          <div class="card-header">
+            <h2 class="card-title">Purchase &amp; Freight History</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dates (Order / Arrival)</th>
+                  <th>Supplier &amp; Invoice #</th>
+                  <th>Receiving Store</th>
+                  <th>Items Purchased</th>
+                  <th class="num">Freight</th>
+                  <th class="num">Total PO Cost</th>
+                  <th>Status &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody id="po-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================== 6. CUSTOMERS & SALESMEN ======================== -->
+      <section class="supply-panel" id="stab-customers">
+        <div class="grid grid-2" style="align-items:start;">
+          <!-- Supply Customers -->
+          <div class="card stack">
+            <div class="card-header">
+              <h2 class="card-title">🏢 Wholesale / Retail Customers</h2>
+            </div>
+
+            <form id="sup-cust-form" class="stack" style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem;">
+              <input type="hidden" id="sc-id" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="sc-name">Customer / Business Name *</label>
+                  <input type="text" id="sc-name" class="input" placeholder="e.g., GreenScape Landscaping" required />
+                </div>
+                <div class="field">
+                  <label for="sc-contact">Contact Person</label>
+                  <input type="text" id="sc-contact" class="input" placeholder="e.g., Mark Davis" />
+                </div>
+                <div class="field">
+                  <label for="sc-phone">Phone</label>
+                  <input type="tel" id="sc-phone" class="input" placeholder="(555) 123-4567" />
+                </div>
+                <div class="field">
+                  <label for="sc-email">Email</label>
+                  <input type="email" id="sc-email" class="input" placeholder="orders@company.com" />
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="sc-pay">Preferred Payment</label>
+                  <select id="sc-pay" class="input">
+                    <option value="Invoice / Net 30">Invoice / Net 30</option>
+                    <option value="Check">Check</option>
+                    <option value="Card">Card</option>
+                    <option value="Cash">Cash</option>
+                    <option value="ACH / Digital">ACH / Digital</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="sc-discount">Contractor Discount (%)</label>
+                  <input type="number" id="sc-discount" class="input" min="0" max="80" step="0.5" value="0" />
+                </div>
+                <div class="field">
+                  <label for="sc-address">Billing / Delivery Address</label>
+                  <input type="text" id="sc-address" class="input" placeholder="Street, City, State" />
+                </div>
+              </div>
+              <div class="row" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-sm" id="sc-clear-btn" style="display:none;">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Save Customer</button>
+              </div>
+            </form>
+
+            <input type="search" id="sc-search" class="input" placeholder="Search customers..." />
+            <div id="sc-list" class="stack"></div>
+          </div>
+
+          <!-- Salesmen & Goals -->
+          <div class="card stack">
+            <div class="card-header">
+              <h2 class="card-title">👔 Salesmen &amp; Revenue Goals</h2>
+            </div>
+
+            <form id="sup-rep-form" class="stack" style="background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem;">
+              <input type="hidden" id="sr-id" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="sr-name">Salesman Name *</label>
+                  <input type="text" id="sr-name" class="input" placeholder="e.g., Tyler / Jordan" required />
+                </div>
+                <div class="field">
+                  <label for="sr-month-goal">Monthly Sales Goal ($)</label>
+                  <input type="number" id="sr-month-goal" class="input" min="0" step="100" value="10000" />
+                </div>
+                <div class="field">
+                  <label for="sr-year-goal">Yearly Sales Goal ($)</label>
+                  <input type="number" id="sr-year-goal" class="input" min="0" step="500" value="120000" />
+                </div>
+                <div class="field">
+                  <label for="sr-profit-goal">Yearly Profit Goal ($)</label>
+                  <input type="number" id="sr-profit-goal" class="input" min="0" step="500" value="35000" />
+                </div>
+              </div>
+              <div class="row" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-sm" id="sr-clear-btn" style="display:none;">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Save Salesman Goal</button>
+              </div>
+            </form>
+
+            <div id="sr-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================== 7. REPORTS & FORECASTING ======================== -->
+      <section class="supply-panel" id="stab-reports">
+        <div class="card stack" style="margin-bottom:1.15rem;">
+          <div class="card-header">
+            <h2 class="card-title">📈 Sales, COGS &amp; Gross Profit Financial Report</h2>
+            <div class="row">
+              <select id="rep-sup-period" class="input" style="width:auto;">
+                <option value="month">This Month</option>
+                <option value="year" selected>This Year (YTD)</option>
+                <option value="last30">Last 30 Days</option>
+                <option value="all">All Time</option>
+              </select>
+              <button type="button" class="btn btn-soft btn-sm" id="rep-sup-csv">⬇ Export Financial CSV</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">🖨 Print Report</button>
+            </div>
+          </div>
+
+          <section class="grid grid-4" id="rep-sup-kpis"></section>
+
+          <div class="grid grid-2" style="margin-top:0.8rem;">
+            <div>
+              <h3 class="small" style="text-transform:uppercase; color:var(--text-muted); margin-bottom:0.45rem;">Sales &amp; Profit by Product</h3>
+              <div class="table-wrap" id="rep-by-product"></div>
+            </div>
+            <div>
+              <h3 class="small" style="text-transform:uppercase; color:var(--text-muted); margin-bottom:0.45rem;">Sales &amp; Profit by Customer</h3>
+              <div class="table-wrap" id="rep-by-customer"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-2" style="margin-bottom:1.15rem;">
+          <div class="card stack">
+            <div class="card-header">
+              <h2 class="card-title">📅 Seasonal &amp; Year-over-Year Monthly Trend</h2>
+            </div>
+            <div class="table-wrap" id="rep-yoy-table"></div>
+          </div>
+
+          <div class="card stack">
+            <div class="card-header">
+              <h2 class="card-title">🧠 Reorder Recommendations &amp; Slow-Moving Stock</h2>
+            </div>
+            <div id="rep-forecast-alerts" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="card-header">
+            <h2 class="card-title">🕵️ Inventory &amp; Order Audit Trail</h2>
+            <span class="small muted">Every sale, purchase receipt, manual stock adjustment, and order status change</span>
+          </div>
+          <div class="table-wrap" style="max-height:280px; overflow-y:auto;" id="rep-audit-table"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="../shared/units.js?v=4"></script>
+  <script defer src="../shared/store.js?v=9"></script>
+  <script defer src="../shared/layout.js?v=9"></script>
+  <script defer src="../shared/reports.js?v=1"></script>
+  <script defer src="../shared/auth.js?v=2"></script>
+  <script defer src="../supply/supply.js?v=1"></script>
+</body>
+</html>

@@ -523,6 +523,7 @@
                 </div>
 
                 <button type="button" class="btn btn-sm btn-soft" id="global-company-btn" style="width:100%;">🏢 Company Profile</button>
+                <a class="btn btn-primary" id="global-owner-supply-btn" href="../supply/index.html" style="display:none; width:100%; border-radius:var(--radius-sm); justify-content:center; font-weight:800; padding:0.6rem 0.75rem;">🏬 Supply &amp; Sales HQ →</a>
                 <button type="button" class="btn btn-sm btn-soft" id="global-profile-theme-btn" style="width:100%;">🎨 Appearance &amp; Themes</button>
                 <button type="button" class="btn btn-sm" id="global-backup-btn" style="width:100%;">Backup / Sync</button>
                 <button type="button" class="btn btn-sm btn-danger" id="global-signout-btn" style="width:100%; display:none;">Sign Out</button>
@@ -674,8 +675,12 @@
     const emailEl = document.getElementById('global-account-email');
     const billingEl = document.getElementById('global-account-billing');
     const signOutBtn = document.getElementById('global-signout-btn');
+    const ownerSupplyBtn = document.getElementById('global-owner-supply-btn');
     if (!emailEl || !info) return;
     emailEl.textContent = info.email || 'Member';
+    if (ownerSupplyBtn) {
+      ownerSupplyBtn.style.display = info.isOwner ? 'inline-flex' : 'none';
+    }
     if (billingEl) {
       billingEl.innerHTML = info.manageUrl
         ? `<a href="${escapeHtml(info.manageUrl)}" target="_blank" rel="noopener noreferrer" class="small">Manage Whop Billing →</a>`

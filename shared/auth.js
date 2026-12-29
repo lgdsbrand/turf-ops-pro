@@ -35,13 +35,17 @@
   function unlockApp(user, membership) {
     document.body.classList.add('turf-unlocked');
     if (gateEl) gateEl.style.display = 'none';
+    const isOwner = Boolean(membership && (membership.status === 'owner' || membership.isAdmin));
+    global.__TURF_IS_OWNER__ = isOwner;
     if (global.TurfLayout && typeof global.TurfLayout.setAccountInfo === 'function') {
       global.TurfLayout.setAccountInfo({
         email: user.email,
+        isOwner: isOwner,
         manageUrl: membership && membership.manageUrl ? membership.manageUrl : '',
         onSignOut: signOut
       });
     }
+    global.dispatchEvent(new CustomEvent('turfops:unlocked', { detail: { user, membership, isOwner } }));
   }
 
   async function signOut() {

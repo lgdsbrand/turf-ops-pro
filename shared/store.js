@@ -53,7 +53,16 @@
       todos: [],
       dailyUpdates: [],
       calendarEvents: [],
-      records: []
+      records: [],
+      supply: {
+        locations: [{ id: 'loc_main', name: 'Main Warehouse', address: '' }],
+        products: [],
+        customers: [],
+        salesmen: [],
+        orders: [],
+        purchases: [],
+        auditLogs: []
+      }
     };
   }
 
