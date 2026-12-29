@@ -523,7 +523,7 @@
                 </div>
 
                 <button type="button" class="btn btn-sm btn-soft" id="global-company-btn" style="width:100%;">🏢 Company Profile</button>
-                <a class="btn btn-primary" id="global-owner-supply-btn" href="../supply/index.html" style="display:none; width:100%; border-radius:var(--radius-sm); justify-content:center; font-weight:800; padding:0.6rem 0.75rem;">🏬 Supply &amp; Sales HQ →</a>
+                <a class="btn btn-primary" id="global-owner-supply-btn" href="../supply/index.html" style="display:none; width:100%; border-radius:var(--radius-sm); justify-content:center; font-weight:800; padding:0.6rem 0.75rem;">🏬 LGDS Analytics (Supply) →</a>
                 <button type="button" class="btn btn-sm btn-soft" id="global-profile-theme-btn" style="width:100%;">🎨 Appearance &amp; Themes</button>
                 <button type="button" class="btn btn-sm" id="global-backup-btn" style="width:100%;">Backup / Sync</button>
                 <button type="button" class="btn btn-sm btn-danger" id="global-signout-btn" style="width:100%; display:none;">Sign Out</button>

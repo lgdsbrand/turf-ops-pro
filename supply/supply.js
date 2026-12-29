@@ -2,13 +2,54 @@
   'use strict';
 
   const store = window.TurfStore;
-  const layout = window.TurfLayout;
   const u = window.TurfUnits;
-  const esc = layout.escapeHtml;
+
+  const TAB_TITLES = {
+    dashboard: '📊 Dashboard',
+    inventory: '📦 Inventory',
+    'new-order': '🛒 New Order',
+    orders: '🚚 Orders',
+    purchasing: '📥 Purchasing',
+    customers: '👥 Clients & Reps',
+    reports: '📊 Reports'
+  };
 
   let activeSubTab = 'dashboard';
   let draftOrderLines = [];
   let draftPOLines = [];
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function toast(message) {
+    let el = document.getElementById('turf-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'turf-toast';
+      el.className = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  function applyLgdsMode(mode) {
+    const m = mode === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-lgds-mode', m);
+    try { window.localStorage.setItem('lgds_mode_v1', m); } catch (e) {}
+  }
+
+  try {
+    applyLgdsMode(window.localStorage.getItem('lgds_mode_v1') || 'dark');
+  } catch (e) {}
 
   function ensureSupplyStructure(d) {
     if (!d.supply || typeof d.supply !== 'object') d.supply = {};
@@ -26,8 +67,7 @@
   }
 
   function getSupply() {
-    const d = store.load();
-    return ensureSupplyStructure(d);
+    return ensureSupplyStructure(store.load());
   }
 
   function updateSupply(fn) {
@@ -51,26 +91,18 @@
     if (s.auditLogs.length > 400) s.auditLogs = s.auditLogs.slice(0, 400);
   }
 
-  function getOnHandTotal(prod) {
+  function getOnHandForLocation(prod, locFilter) {
     const map = prod.stockByLocation || {};
+    if (locFilter && locFilter !== 'all') {
+      return Number(map[locFilter]) || 0;
+    }
     return Object.keys(map).reduce(function (sum, k) { return sum + (Number(map[k]) || 0); }, 0);
   }
 
-  function getReservedForProduct(prodId, orders) {
-    return (orders || []).reduce(function (sum, ord) {
-      if (ord.status === 'delivered' || ord.status === 'invoiced' || ord.status === 'cancelled' || ord.stockDeducted) {
-        return sum;
-      }
-      const lineSum = (ord.lines || []).reduce(function (ls, ln) {
-        return ln.productId === prodId ? ls + (Number(ln.qtyOrdered) || 0) : ls;
-      }, 0);
-      return sum + lineSum;
-    }, 0);
-  }
-
-  function getSoldForProduct(prodId, orders) {
+  function getSoldForProduct(prodId, orders, locFilter) {
     return (orders || []).reduce(function (sum, ord) {
       if (ord.status === 'cancelled') return sum;
+      if (locFilter && locFilter !== 'all' && ord.locationId !== locFilter) return sum;
       const lineSum = (ord.lines || []).reduce(function (ls, ln) {
         return ln.productId === prodId ? ls + (Number(ln.qtyOrdered) || 0) : ls;
       }, 0);
@@ -91,159 +123,378 @@
     return { rawSubtotal, discountAmt, deliveryFee, revenue, cogs, profit, marginPct };
   }
 
+  /* ============================================================================
+     WORKFLOW: Order -> Immediately deduct inventory from Store -> Current Orders
+               -> Salesman Analytics & Profit Reports
+     ============================================================================ */
+  function reconcileOrderInventory(s, d, order, isCancelled) {
+    // 1. Restore any previously deducted lines cleanly (supports editing/cancelling without drift)
+    if (Array.isArray(order.deductedLines) && order.deductedLines.length) {
+      order.deductedLines.forEach(function (dl) {
+        const prod = s.products.find(function (p) { return p.id === dl.productId; });
+        if (!prod) return;
+        if (!prod.stockByLocation) prod.stockByLocation = {};
+        prod.stockByLocation[dl.locationId] = (Number(prod.stockByLocation[dl.locationId]) || 0) + (Number(dl.qty) || 0);
+      });
+      if (isCancelled) {
+        logAudit(s, d, 'Order Cancelled', order.orderNumber, 'Restored stock to store inventory');
+      }
+      order.deductedLines = [];
+      order.stockDeducted = false;
+    }
+
+    // 2. If order is active (not cancelled), immediately deduct ordered quantities from Store inventory
+    if (!isCancelled) {
+      const locId = order.locationId || (s.locations[0] && s.locations[0].id) || 'loc_main';
+      const newDeducted = [];
+      (order.lines || []).forEach(function (ln) {
+        const prod = s.products.find(function (p) { return p.id === ln.productId; });
+        if (!prod) return;
+        if (!prod.stockByLocation) prod.stockByLocation = {};
+        const qtyToRemove = Number(ln.qtyOrdered) || 0;
+        if (qtyToRemove <= 0) return;
+        prod.stockByLocation[locId] = Math.max(0, (Number(prod.stockByLocation[locId]) || 0) - qtyToRemove);
+        newDeducted.push({ productId: prod.id, locationId: locId, qty: qtyToRemove });
+        logAudit(s, d, 'Order Sold / Deducted', prod.name, `${order.orderNumber} (${order.customerName})`, -qtyToRemove);
+      });
+      order.deductedLines = newDeducted;
+      order.stockDeducted = true;
+    }
+  }
+
   function switchSubTab(key) {
     activeSubTab = key;
-    document.querySelectorAll('#supply-subnav button').forEach(function (b) {
+    document.querySelectorAll('.lgds-nav-btn[data-stab]').forEach(function (b) {
       b.classList.toggle('active', b.dataset.stab === key);
     });
     document.querySelectorAll('.supply-panel').forEach(function (p) {
       p.classList.toggle('active', p.id === `stab-${key}`);
     });
+    const titleLabel = TAB_TITLES[key] || key;
+    const desktopTitleEl = document.getElementById('desktop-active-title');
+    if (desktopTitleEl) desktopTitleEl.textContent = titleLabel.replace(/^[^\w]+/, '').trim();
+    const mobileBtn = document.getElementById('mobile-nav-btn');
+    if (mobileBtn) mobileBtn.textContent = `${titleLabel} ▾`;
+    const mobileDrop = document.getElementById('mobile-nav-dropdown');
+    if (mobileDrop) mobileDrop.classList.remove('open');
   }
 
-  /* ======================== STOCK RESERVATION & DEDUCTION ======================== */
-  function syncOrderStockState(s, d, order, nextStatus) {
-    const shouldDeduct = nextStatus === 'delivered' || nextStatus === 'invoiced';
-    const locId = order.locationId || (s.locations[0] && s.locations[0].id) || 'loc_main';
+  /* ======================== DASHBOARD (Mockup Match) ======================== */
+  function sparklineSvg(strokeColor, fillId, points) {
+    const pts = points && points.length >= 2 ? points : [14, 18, 12, 22, 16, 26, 20, 30];
+    const max = Math.max.apply(null, pts) || 1;
+    const step = 200 / (pts.length - 1);
+    const coords = pts.map(function (v, idx) {
+      const x = (idx * step).toFixed(1);
+      const y = (36 - (v / max) * 26).toFixed(1);
+      return `${x},${y}`;
+    });
+    const linePath = 'M ' + coords.join(' L ');
+    const areaPath = `${linePath} L 200,40 L 0,40 Z`;
+    return `
+      <svg class="lgds-spark-svg" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        <path d="${areaPath}" fill="url(#${fillId})" />
+        <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    `;
+  }
 
-    if (shouldDeduct && !order.stockDeducted) {
-      (order.lines || []).forEach(function (ln) {
-        const prod = s.products.find(function (p) { return p.id === ln.productId; });
-        if (!prod) return;
-        if (!prod.stockByLocation) prod.stockByLocation = {};
-        const deductQty = Number(ln.qtyLoaded) > 0 ? Number(ln.qtyLoaded) : Number(ln.qtyOrdered) || 0;
-        prod.stockByLocation[locId] = Math.max(0, (Number(prod.stockByLocation[locId]) || 0) - deductQty);
-        logAudit(s, d, 'Sale Fulfilled', prod.name, `Order ${order.orderNumber} (${order.customerName})`, -deductQty);
-      });
-      order.stockDeducted = true;
-    } else if (!shouldDeduct && order.stockDeducted) {
-      (order.lines || []).forEach(function (ln) {
-        const prod = s.products.find(function (p) { return p.id === ln.productId; });
-        if (!prod) return;
-        if (!prod.stockByLocation) prod.stockByLocation = {};
-        const restoreQty = Number(ln.qtyLoaded) > 0 ? Number(ln.qtyLoaded) : Number(ln.qtyOrdered) || 0;
-        prod.stockByLocation[locId] = (Number(prod.stockByLocation[locId]) || 0) + restoreQty;
-        logAudit(s, d, 'Stock Restored', prod.name, `Order ${order.orderNumber} status -> ${nextStatus}`, +restoreQty);
-      });
-      order.stockDeducted = false;
+  function formatCompactMoney(val) {
+    if (Math.abs(val) >= 1000) {
+      return '$' + Math.round(val).toLocaleString();
     }
+    return u.money(val);
   }
 
-  /* ======================== DASHBOARD RENDER ======================== */
+  function renderSalesTrendChart(orders, locFilter) {
+    const el = document.getElementById('dash-sales-chart');
+    if (!el) return;
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      const rev = orders.filter(function (o) {
+        if (o.status === 'cancelled') return false;
+        if (locFilter !== 'all' && o.locationId !== locFilter) return false;
+        return String(o.date || '').startsWith(ym);
+      }).reduce(function (s, o) { return s + calcOrderMetrics(o).revenue; }, 0);
+      months.push({ label: monthNames[dt.getMonth()], ym, rev });
+    }
+
+    const maxRev = Math.max.apply(null, months.map(function (m) { return m.rev; })) || 1000;
+    const niceMax = Math.ceil(maxRev / 1000) * 1000 || 1000;
+    const w = 520;
+    const h = 195;
+    const padL = 48;
+    const padB = 28;
+    const plotW = w - padL - 12;
+    const plotH = h - padB - 14;
+
+    const gridLines = [0, 0.33, 0.66, 1].map(function (frac) {
+      const y = (14 + plotH * (1 - frac)).toFixed(1);
+      const valLabel = niceMax * frac >= 1000
+        ? `$${Math.round((niceMax * frac) / 1000)}k`
+        : `$${Math.round(niceMax * frac)}`;
+      return `
+        <line x1="${padL}" y1="${y}" x2="${w - 8}" y2="${y}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="3,3" />
+        <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" fill="#8ea699" font-size="11" font-family="inherit">${valLabel}</text>
+      `;
+    }).join('');
+
+    const barSlot = plotW / months.length;
+    const barW = Math.min(34, barSlot * 0.48);
+    const bars = months.map(function (m, idx) {
+      const barH = Math.max(m.rev > 0 ? 6 : 2, (m.rev / niceMax) * plotH);
+      const x = padL + idx * barSlot + (barSlot - barW) / 2;
+      const y = 14 + plotH - barH;
+      return `
+        <g>
+          <title>${m.label} (${m.ym}): ${u.money(m.rev)}</title>
+          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="6" fill="url(#lgdsBarGrad)" opacity="${m.rev > 0 ? '1' : '0.28'}" />
+          <text x="${(x + barW / 2).toFixed(1)}" y="${h - 6}" text-anchor="middle" fill="#8ea699" font-size="11.5" font-weight="600" font-family="inherit">${m.label}</text>
+        </g>
+      `;
+    }).join('');
+
+    el.innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; max-height:220px;">
+        <defs>
+          <linearGradient id="lgdsBarGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#4ade80" />
+            <stop offset="100%" stop-color="#15803d" />
+          </linearGradient>
+        </defs>
+        ${gridLines}
+        ${bars}
+      </svg>
+    `;
+  }
+
+  function catIcon(cat) {
+    if (/seed/i.test(cat)) return '🌱';
+    if (/mulch|soil/i.test(cat)) return '🪵';
+    if (/rock/i.test(cat)) return '🪨';
+    if (/salt|ice/i.test(cat)) return '🧂';
+    if (/fert|weed|pest/i.test(cat)) return '🧪';
+    return '📦';
+  }
+
   function renderDashboard(s) {
+    const locFilter = document.getElementById('global-loc-filter').value || 'all';
+    const period = document.getElementById('dash-period-filter').value || 'month';
     const today = store.todayISO(0);
+    const nowDt = new Date();
     const curMonth = today.slice(0, 7);
+    const prevDt = new Date(nowDt.getFullYear(), nowDt.getMonth() - 1, 1);
+    const lastMonth = `${prevDt.getFullYear()}-${String(prevDt.getMonth() + 1).padStart(2, '0')}`;
     const curYear = today.slice(0, 4);
-    const validOrders = s.orders.filter(function (o) { return o.status !== 'cancelled'; });
 
-    const monthOrders = validOrders.filter(function (o) { return String(o.date || '').startsWith(curMonth); });
-    const yearOrders = validOrders.filter(function (o) { return String(o.date || '').startsWith(curYear); });
+    const locOrders = s.orders.filter(function (o) {
+      if (o.status === 'cancelled') return false;
+      return locFilter === 'all' || o.locationId === locFilter;
+    });
 
-    const monthRev = monthOrders.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
-    const ytdStats = yearOrders.reduce(function (acc, o) {
-      const m = calcOrderMetrics(o);
-      acc.rev += m.revenue;
-      acc.profit += m.profit;
-      return acc;
-    }, { rev: 0, profit: 0 });
-    const ytdMargin = ytdStats.rev > 0 ? (ytdStats.profit / ytdStats.rev) * 100 : 0;
+    const periodOrders = locOrders.filter(function (o) {
+      const d = String(o.date || '');
+      if (period === 'month') return d.startsWith(curMonth);
+      if (period === 'lastmonth') return d.startsWith(lastMonth);
+      if (period === 'year') return d.startsWith(curYear);
+      return true;
+    });
 
-    const unpaidOrders = validOrders.filter(function (o) { return o.payStatus !== 'paid'; });
-    const unpaidTotal = unpaidOrders.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
-    const openFulfillCount = validOrders.filter(function (o) { return o.status !== 'delivered' && o.status !== 'invoiced'; }).length;
+    const prevOrders = locOrders.filter(function (o) {
+      const d = String(o.date || '');
+      if (period === 'month') return d.startsWith(lastMonth);
+      if (period === 'year') return d.startsWith(String(Number(curYear) - 1));
+      return false;
+    });
+
+    const periodRev = periodOrders.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
+    const prevRev = prevOrders.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
+    const periodProfit = periodOrders.reduce(function (sum, o) { return sum + calcOrderMetrics(o).profit; }, 0);
+    const marginPct = periodRev > 0 ? (periodProfit / periodRev) * 100 : 0;
+
+    let revCompareText = `${periodOrders.length} order(s) in period`;
+    if (prevRev > 0) {
+      const pctDiff = ((periodRev - prevRev) / prevRev) * 100;
+      revCompareText = `${pctDiff >= 0 ? '↑ +' : '↓ '}${pctDiff.toFixed(1)}% vs prior period`;
+    }
+
+    const openOrdersCount = locOrders.filter(function (o) {
+      return o.status !== 'delivered' && o.status !== 'invoiced';
+    }).length;
+
+    const lowProds = s.products.filter(function (p) {
+      return getOnHandForLocation(p, locFilter) <= (Number(p.reorderPoint) || 0);
+    });
+
+    const periodLabel = period === 'month' ? 'Monthly Sales'
+      : (period === 'lastmonth' ? 'Last Month Sales' : (period === 'year' ? 'YTD Sales' : 'Total Sales'));
+    const locName = locFilter === 'all'
+      ? 'Across all locations'
+      : ((s.locations.find(function (l) { return l.id === locFilter; }) || {}).name || 'Selected store');
+
+    // Build real sparkline points from recent orders
+    const revPts = periodOrders.slice(0, 8).reverse().map(function (o) { return calcOrderMetrics(o).revenue; });
+    const profPts = periodOrders.slice(0, 8).reverse().map(function (o) { return Math.max(0, calcOrderMetrics(o).profit); });
 
     document.getElementById('dash-kpis').innerHTML = `
-      <div class="kpi">
-        <div class="kpi-label">This Month Sales</div>
-        <div class="kpi-value">${u.money(monthRev)}</div>
-        <div class="kpi-note">${monthOrders.length} orders in ${curMonth}</div>
+      <div class="lgds-kpi-card">
+        <div>
+          <div class="lgds-kpi-top">
+            <div class="lgds-kpi-icon" style="background:var(--lgds-green-soft); color:var(--lgds-green);">$</div>
+            <div class="lgds-kpi-title">${periodLabel}</div>
+          </div>
+          <div class="lgds-kpi-val">${formatCompactMoney(periodRev)}</div>
+          <div class="lgds-kpi-sub" style="color:var(--lgds-green);">${esc(revCompareText)}</div>
+        </div>
+        ${sparklineSvg('#22c55e', 'spGrad1', revPts)}
       </div>
-      <div class="kpi">
-        <div class="kpi-label">YTD Gross Profit</div>
-        <div class="kpi-value" style="color:var(--primary-text);">${u.money(ytdStats.profit)}</div>
-        <div class="kpi-note">${u.money(ytdStats.rev)} revenue • ${ytdMargin.toFixed(1)}% margin</div>
+
+      <div class="lgds-kpi-card">
+        <div>
+          <div class="lgds-kpi-top">
+            <div class="lgds-kpi-icon" style="background:var(--lgds-green-soft); color:var(--lgds-green);">📈</div>
+            <div class="lgds-kpi-title">Gross Profit</div>
+          </div>
+          <div class="lgds-kpi-val">${formatCompactMoney(periodProfit)}</div>
+          <div class="lgds-kpi-sub" style="color:var(--lgds-green);">${marginPct.toFixed(1)}% margin</div>
+        </div>
+        ${sparklineSvg('#22c55e', 'spGrad2', profPts)}
       </div>
-      <div class="kpi ${unpaidTotal > 0 ? 'kpi-alert' : ''}">
-        <div class="kpi-label">Unpaid Invoices (AR)</div>
-        <div class="kpi-value" style="color:${unpaidTotal > 0 ? 'var(--danger)' : 'var(--text)'};">${u.money(unpaidTotal)}</div>
-        <div class="kpi-note">${unpaidOrders.length} unpaid/partial order(s)</div>
+
+      <div class="lgds-kpi-card">
+        <div>
+          <div class="lgds-kpi-top">
+            <div class="lgds-kpi-icon" style="background:var(--lgds-blue-soft); color:var(--lgds-blue);">🛒</div>
+            <div class="lgds-kpi-title">Open Orders</div>
+          </div>
+          <div class="lgds-kpi-val">${openOrdersCount}</div>
+          <div class="lgds-kpi-sub" style="color:var(--lgds-muted);">${esc(locName)}</div>
+        </div>
+        ${sparklineSvg('#3b82f6', 'spGrad3', [3, 5, 4, 7, 6, 9, 8, Math.max(4, openOrdersCount)])}
       </div>
-      <div class="kpi">
-        <div class="kpi-label">Open Fulfillment</div>
-        <div class="kpi-value">${openFulfillCount}</div>
-        <div class="kpi-note">${s.products.length} SKUs across ${s.locations.length} store(s)</div>
+
+      <div class="lgds-kpi-card">
+        <div>
+          <div class="lgds-kpi-top">
+            <div class="lgds-kpi-icon" style="background:var(--lgds-amber-soft); color:var(--lgds-amber);">⚠</div>
+            <div class="lgds-kpi-title">Low Stock Alerts</div>
+          </div>
+          <div class="lgds-kpi-val">${lowProds.length}</div>
+          <div class="lgds-kpi-sub" style="color:${lowProds.length ? 'var(--lgds-amber)' : 'var(--lgds-green)'};">${lowProds.length ? 'Require attention' : 'All stocked'}</div>
+        </div>
+        ${sparklineSvg('#f59e0b', 'spGrad4', [2, 3, 2, 4, 3, 5, 4, Math.max(2, lowProds.length)])}
       </div>
     `;
 
-    // Salesman goals summary
+    renderSalesTrendChart(s.orders, locFilter);
+
+    // Inventory Highlights
+    const hiEl = document.getElementById('dash-inventory-highlights');
+    if (!s.products.length) {
+      hiEl.innerHTML = '<div class="empty-state">No products in stock yet. Open Inventory to add fertilizer, grass seed, or mulch.</div>';
+    } else {
+      const sorted = s.products.slice().sort(function (a, b) {
+        const aLow = getOnHandForLocation(a, locFilter) <= (Number(a.reorderPoint) || 0) ? 0 : 1;
+        const bLow = getOnHandForLocation(b, locFilter) <= (Number(b.reorderPoint) || 0) ? 0 : 1;
+        return aLow - bLow;
+      });
+      hiEl.innerHTML = sorted.slice(0, 5).map(function (p) {
+        const qty = getOnHandForLocation(p, locFilter);
+        const reorder = Number(p.reorderPoint) || 0;
+        const badgeCls = qty <= 0 ? 'badge-red' : (qty <= reorder ? 'badge-amber' : 'badge-green');
+        const badgeTxt = qty <= 0 ? 'Out' : (qty <= reorder ? 'Low Stock' : 'OK');
+        return `
+          <div class="inv-hi-row">
+            <div class="row" style="gap:0.65rem;">
+              <span style="font-size:1.25rem;">${catIcon(p.category)}</span>
+              <div>
+                <div style="font-weight:700; font-size:0.9rem;">${esc(p.name)}</div>
+                <div class="small muted">${esc(p.category)} • ${u.money(p.sellPrice)}</div>
+              </div>
+            </div>
+            <div class="row" style="gap:0.6rem;">
+              <strong style="font-variant-numeric:tabular-nums;">${qty} ${esc(p.unitLabel || 'units')}</strong>
+              <span class="badge ${badgeCls}">${badgeTxt}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Salesmen Analytics (includes saved salesmen + Owner if orders attributed to Owner)
     const repsEl = document.getElementById('dash-salesmen-list');
-    if (!s.salesmen.length) {
-      repsEl.innerHTML = '<div class="empty-state">No salesmen configured yet. Click "Manage Salesmen" to add reps &amp; profit goals.</div>';
-    } else {
-      repsEl.innerHTML = s.salesmen.map(function (rep) {
-        const repOrders = validOrders.filter(function (o) { return o.salesmanId === rep.id && String(o.date || '').startsWith(curYear); });
-        const repRev = repOrders.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
-        const repProf = repOrders.reduce(function (sum, o) { return sum + calcOrderMetrics(o).profit; }, 0);
-        const repUnpaid = repOrders.filter(function (o) { return o.payStatus !== 'paid'; }).length;
-        const pct = rep.yearGoal > 0 ? Math.min(100, Math.round((repRev / rep.yearGoal) * 100)) : 0;
-        return `
-          <div style="border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.7rem; background:var(--surface-alt);">
-            <div class="row" style="justify-content:space-between;">
-              <strong>${esc(rep.name)}</strong>
-              <span class="small"><strong>${u.money(repRev)}</strong> / ${u.money(rep.yearGoal)} goal (${pct}%)</span>
-            </div>
-            <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%;"></div></div>
-            <div class="small muted" style="margin-top:0.35rem;">
-              Profit: <strong>${u.money(repProf)}</strong> (Goal ${u.money(rep.profitGoal)}) • ${repOrders.length} orders • ${repUnpaid} unpaid
-            </div>
-          </div>
-        `;
-      }).join('');
+    const analyticsRows = s.salesmen.map(function (r) { return Object.assign({ isOwnerFallback: false }, r); });
+    const ownerFallbackOrders = periodOrders.filter(function (o) {
+      return !o.salesmanId || !s.salesmen.some(function (r) { return r.id === o.salesmanId; });
+    });
+    if (ownerFallbackOrders.length || !analyticsRows.length) {
+      analyticsRows.push({
+        id: '__owner__',
+        name: 'Owner / Direct House Sales',
+        yearGoal: 0,
+        profitGoal: 0,
+        isOwnerFallback: true
+      });
     }
 
-    // Invoices summary
-    const paidOrders = validOrders.filter(function (o) { return o.payStatus === 'paid'; });
-    const paidTotal = paidOrders.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
+    repsEl.innerHTML = analyticsRows.map(function (rep) {
+      const repOrds = periodOrders.filter(function (o) {
+        if (rep.isOwnerFallback) {
+          return !o.salesmanId || !s.salesmen.some(function (r) { return r.id === o.salesmanId; });
+        }
+        return o.salesmanId === rep.id;
+      });
+      const repRev = repOrds.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
+      const repProf = repOrds.reduce(function (sum, o) { return sum + calcOrderMetrics(o).profit; }, 0);
+      const repUnpaid = repOrds.filter(function (o) { return o.payStatus !== 'paid'; }).length;
+      const pct = rep.yearGoal > 0 ? Math.min(100, Math.round((repRev / rep.yearGoal) * 100)) : 0;
+
+      return `
+        <div class="inv-hi-row" style="flex-direction:column; align-items:stretch; gap:0.35rem;">
+          <div class="row" style="justify-content:space-between;">
+            <strong>👔 ${esc(rep.name)}</strong>
+            <span class="small"><strong>${u.money(repRev)}</strong>${rep.yearGoal ? ` / ${u.money(rep.yearGoal)} goal (${pct}%)` : ''}</span>
+          </div>
+          ${rep.yearGoal > 0 ? `<div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%;"></div></div>` : ''}
+          <div class="small muted">
+            Profit: <strong style="color:var(--lgds-green);">${u.money(repProf)}</strong> • ${repOrds.length} order(s) • ${repUnpaid} unpaid
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Paid vs Unpaid + Recent Orders
+    const paidOrds = locOrders.filter(function (o) { return o.payStatus === 'paid'; });
+    const unpaidOrds = locOrders.filter(function (o) { return o.payStatus !== 'paid'; });
+    const paidTot = paidOrds.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
+    const unpaidTot = unpaidOrds.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
+
     document.getElementById('dash-invoices-summary').innerHTML = `
-      <div class="result-row"><span>Paid Invoices (${paidOrders.length})</span><strong style="color:var(--primary-text);">${u.money(paidTotal)}</strong></div>
-      <div class="result-row"><span>Unpaid / Open Invoices (${unpaidOrders.length})</span><strong style="color:var(--danger);">${u.money(unpaidTotal)}</strong></div>
-      <div class="result-row"><span>Pending / Confirmed</span><strong>${validOrders.filter(function (o) { return o.status === 'pending' || o.status === 'confirmed'; }).length}</strong></div>
-      <div class="result-row"><span>Ready for Pickup</span><strong>${validOrders.filter(function (o) { return o.status === 'ready'; }).length}</strong></div>
-      <div class="result-row"><span>Delivered / Picked Up</span><strong>${validOrders.filter(function (o) { return o.status === 'delivered' || o.status === 'invoiced'; }).length}</strong></div>
+      <div class="result-row"><span>Paid Invoices (${paidOrds.length})</span><strong style="color:var(--lgds-green);">${u.money(paidTot)}</strong></div>
+      <div class="result-row"><span>Unpaid Invoices (${unpaidOrds.length})</span><strong style="color:var(--lgds-amber);">${u.money(unpaidTot)}</strong></div>
     `;
 
-    // Stock alerts
-    const lowProds = s.products.filter(function (p) {
-      const avail = getOnHandTotal(p) - getReservedForProduct(p.id, s.orders);
-      return avail <= (Number(p.reorderPoint) || 0);
-    });
-    const alertEl = document.getElementById('dash-stock-alerts');
-    if (!lowProds.length) {
-      alertEl.innerHTML = '<div class="empty-state">All products are above reorder levels!</div>';
-    } else {
-      alertEl.innerHTML = lowProds.slice(0, 6).map(function (p) {
-        const avail = getOnHandTotal(p) - getReservedForProduct(p.id, s.orders);
-        return `
-          <div class="todo-item" style="justify-content:space-between; border-left:4px solid var(--warn);">
-            <div class="small"><strong>${esc(p.name)}</strong> (${esc(p.sku)})<div class="muted">Reorder @ ${p.reorderPoint} • Supplier: ${esc(p.supplier || '—')}</div></div>
-            <span class="badge ${avail <= 0 ? 'badge-red' : 'badge-amber'}">${avail} avail</span>
-          </div>
-        `;
-      }).join('');
-    }
-
-    // Recent orders
     const recEl = document.getElementById('dash-recent-orders');
-    if (!s.orders.length) {
-      recEl.innerHTML = '<div class="empty-state">No sales orders entered yet. Click "+ New Order" to start tracking sales &amp; profit.</div>';
+    if (!locOrders.length) {
+      recEl.innerHTML = '<div class="empty-state">No orders yet. Click "+ New Order" to create one.</div>';
     } else {
-      recEl.innerHTML = s.orders.slice(0, 5).map(function (o) {
+      recEl.innerHTML = locOrders.slice(0, 4).map(function (o) {
         const m = calcOrderMetrics(o);
         return `
-          <div class="todo-item" style="justify-content:space-between;">
+          <div class="inv-hi-row">
             <div class="small">
               <strong>${esc(o.orderNumber)} — ${esc(o.customerName)}</strong>
-              <div class="muted">${esc(o.date)} • ${(o.lines || []).length} items • ${esc(o.status)}</div>
+              <div class="muted">${esc(o.date)} • Rep: ${esc(o.salesmanName || 'Owner')} • ${esc(o.status)}</div>
             </div>
             <div style="text-align:right;">
               <strong>${u.money(m.revenue)}</strong>
@@ -257,7 +508,6 @@
 
   /* ======================== INVENTORY & STORES RENDER ======================== */
   function renderInventoryTab(s) {
-    // Location pills & filter dropdown & form grid
     document.getElementById('sup-loc-pills').innerHTML = s.locations.map(function (loc) {
       return `
         <span class="badge badge-blue" style="padding:0.35rem 0.65rem; font-size:0.8rem;">
@@ -267,13 +517,18 @@
       `;
     }).join('');
 
+    const globalLoc = document.getElementById('global-loc-filter');
+    const prevGlobalLoc = globalLoc.value || 'all';
+    globalLoc.innerHTML = '<option value="all">📍 All Locations</option>' +
+      s.locations.map(function (l) { return `<option value="${esc(l.id)}">📍 ${esc(l.name)}</option>`; }).join('');
+    globalLoc.value = prevGlobalLoc;
+
     const locFilterSel = document.getElementById('sup-inv-filter-loc');
     const prevLocFilter = locFilterSel.value || 'all';
     locFilterSel.innerHTML = '<option value="all">All Stores</option>' +
       s.locations.map(function (l) { return `<option value="${esc(l.id)}">${esc(l.name)}</option>`; }).join('');
     locFilterSel.value = prevLocFilter;
 
-    // Render location stock inputs inside Add/Edit product form if empty or count changed
     const editingId = document.getElementById('sp-id').value;
     const editingProd = editingId ? s.products.find(function (p) { return p.id === editingId; }) : null;
     document.getElementById('sp-location-qty-grid').innerHTML = s.locations.map(function (loc) {
@@ -286,28 +541,25 @@
       `;
     }).join('');
 
-    // KPIs
-    let totalOnHandCost = 0;
-    let totalOnHandRetail = 0;
+    let totalCostVal = 0;
+    let totalRetailVal = 0;
     let lowCount = 0;
     let totalSoldUnits = 0;
     s.products.forEach(function (p) {
-      const onHand = getOnHandTotal(p);
-      const res = getReservedForProduct(p.id, s.orders);
-      totalOnHandCost += onHand * (Number(p.landedCost) || Number(p.unitCost) || 0);
-      totalOnHandRetail += onHand * (Number(p.sellPrice) || 0);
-      totalSoldUnits += getSoldForProduct(p.id, s.orders);
-      if ((onHand - res) <= (Number(p.reorderPoint) || 0)) lowCount++;
+      const onHand = getOnHandForLocation(p, 'all');
+      totalCostVal += onHand * (Number(p.landedCost) || Number(p.unitCost) || 0);
+      totalRetailVal += onHand * (Number(p.sellPrice) || 0);
+      totalSoldUnits += getSoldForProduct(p.id, s.orders, 'all');
+      if (onHand <= (Number(p.reorderPoint) || 0)) lowCount++;
     });
 
     document.getElementById('sup-inv-kpis').innerHTML = `
       <div class="kpi"><div class="kpi-label">SKUs Tracked</div><div class="kpi-value">${s.products.length}</div><div class="kpi-note">${s.locations.length} store location(s)</div></div>
-      <div class="kpi"><div class="kpi-label">Stock Cost Value</div><div class="kpi-value">${u.money(totalOnHandCost)}</div><div class="kpi-note">Retail potential: ${u.money(totalOnHandRetail)}</div></div>
-      <div class="kpi"><div class="kpi-label">Total Units Sold</div><div class="kpi-value">${u.fmt(totalSoldUnits, 0)}</div><div class="kpi-note">Across all recorded orders</div></div>
-      <div class="kpi"><div class="kpi-label">Low Stock SKUs</div><div class="kpi-value" style="color:${lowCount ? 'var(--warn)' : 'var(--primary)'};">${lowCount}</div><div class="kpi-note">Available ≤ reorder point</div></div>
+      <div class="kpi"><div class="kpi-label">Stock Cost Value</div><div class="kpi-value">${u.money(totalCostVal)}</div><div class="kpi-note">Retail value: ${u.money(totalRetailVal)}</div></div>
+      <div class="kpi"><div class="kpi-label">Total Units Sold</div><div class="kpi-value">${u.fmt(totalSoldUnits, 0)}</div><div class="kpi-note">Automatically deducted from orders</div></div>
+      <div class="kpi"><div class="kpi-label">Low Stock SKUs</div><div class="kpi-value" style="color:${lowCount ? 'var(--lgds-amber)' : 'var(--lgds-green)'};">${lowCount}</div><div class="kpi-note">In stock ≤ reorder point</div></div>
     `;
 
-    // Table filtering
     const q = (document.getElementById('sup-inv-search').value || '').trim().toLowerCase();
     const catF = document.getElementById('sup-inv-filter-cat').value;
     const locF = document.getElementById('sup-inv-filter-loc').value;
@@ -321,20 +573,18 @@
 
     const tbody = document.getElementById('sup-inv-tbody');
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:1.5rem;" class="muted">No products match your filter. Add a product above or import a CSV.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:1.5rem;" class="muted">No products match your filter. Add a product above or import a CSV.</td></tr>';
       return;
     }
 
     tbody.innerHTML = filtered.map(function (p) {
-      const onHand = getOnHandTotal(p);
-      const reserved = getReservedForProduct(p.id, s.orders);
-      const avail = onHand - reserved;
-      const sold = getSoldForProduct(p.id, s.orders);
+      const inStock = getOnHandForLocation(p, locF);
+      const sold = getSoldForProduct(p.id, s.orders, locF);
       const cost = Number(p.landedCost) || Number(p.unitCost) || 0;
       const price = Number(p.sellPrice) || 0;
       const profitUnit = price - cost;
       const marginPct = price > 0 ? (profitUnit / price) * 100 : 0;
-      const isLow = avail <= (Number(p.reorderPoint) || 0);
+      const isLow = inStock <= (Number(p.reorderPoint) || 0);
 
       const locBreakdown = s.locations.map(function (loc) {
         const qty = Number((p.stockByLocation || {})[loc.id]) || 0;
@@ -348,14 +598,12 @@
             <div class="small muted">SKU: ${esc(p.sku)}${p.barcode ? ' • UPC: ' + esc(p.barcode) : ''} • ${esc(p.category)}</div>
           </td>
           <td>${locBreakdown}</td>
-          <td class="num"><strong>${onHand}</strong> <span class="small muted">${esc(p.unitLabel || '')}</span></td>
-          <td class="num">${reserved}</td>
-          <td class="num"><span class="badge ${avail <= 0 ? 'badge-red' : (isLow ? 'badge-amber' : 'badge-green')}">${avail}</span></td>
-          <td class="num">${sold}</td>
+          <td class="num"><span class="badge ${inStock <= 0 ? 'badge-red' : (isLow ? 'badge-amber' : 'badge-green')}">${inStock} ${esc(p.unitLabel || '')}</span></td>
+          <td class="num"><strong>${sold}</strong></td>
           <td class="num">${u.money(p.unitCost)}<div class="small muted">Landed: ${u.money(p.landedCost)}</div></td>
           <td class="num"><strong>${u.money(price)}</strong></td>
           <td class="num">
-            <strong style="color:${marginPct < (Number(p.minMarginPct) || 0) ? 'var(--danger)' : 'var(--primary-text)'};">${u.money(profitUnit)}</strong>
+            <strong style="color:${marginPct < (Number(p.minMarginPct) || 0) ? 'var(--lgds-red)' : 'var(--lgds-green)'};">${u.money(profitUnit)}</strong>
             <div class="small muted">${marginPct.toFixed(1)}%</div>
           </td>
           <td>
@@ -364,7 +612,7 @@
           </td>
           <td>
             <div class="row" style="gap:0.25rem;">
-              <button type="button" class="btn btn-sm sp-adj-btn" data-id="${esc(p.id)}" title="Quick Stock Adjustment">±</button>
+              <button type="button" class="btn btn-sm sp-adj-btn" data-id="${esc(p.id)}" title="Adjust Stock">±</button>
               <button type="button" class="btn btn-sm sp-edit-btn" data-id="${esc(p.id)}">Edit</button>
               <button type="button" class="btn btn-sm btn-danger sp-del-btn" data-id="${esc(p.id)}">✕</button>
             </div>
@@ -380,28 +628,32 @@
     const minM = Number(document.getElementById('sp-min-margin').value) || 0;
     const prof = price - landed;
     const marg = price > 0 ? (prof / price) * 100 : 0;
-    const el = document.getElementById('sp-live-margin-preview');
-    el.innerHTML = `Gross Profit / Unit: <strong>${u.money(prof)}</strong> • Gross Margin: <strong style="color:${marg < minM ? 'var(--danger)' : 'var(--primary-text)'};">${marg.toFixed(1)}%</strong>` +
-      (marg < minM ? ` (⚠️ Below minimum ${minM}% margin!)` : '');
+    document.getElementById('sp-live-margin-preview').innerHTML =
+      `Gross Profit / Unit: <strong>${u.money(prof)}</strong> • Gross Margin: <strong style="color:${marg < minM ? 'var(--lgds-red)' : 'var(--lgds-green)'};">${marg.toFixed(1)}%</strong>` +
+      (marg < minM ? ` (⚠️ Below ${minM}% target!)` : '');
   }
 
   /* ======================== NEW ORDER & DOCS ======================== */
   function populateOrderDropdowns(s) {
     const custSel = document.getElementById('no-customer');
     const prevC = custSel.value;
-    custSel.innerHTML = '<option value="">-- Select Customer --</option>' +
+    custSel.innerHTML = '<option value="">-- Select Customer (or Walk-In) --</option>' +
       s.customers.map(function (c) { return `<option value="${esc(c.id)}">${esc(c.name)}${c.discountPct ? ` (${c.discountPct}% off)` : ''}</option>`; }).join('');
     if (prevC) custSel.value = prevC;
 
     const repSel = document.getElementById('no-salesman');
+    const prevRep = repSel.value;
     const repFilter = document.getElementById('ord-filter-rep');
-    const repOpts = '<option value="">House / Owner</option>' + s.salesmen.map(function (r) {
+    const prevRepF = repFilter.value;
+    repSel.innerHTML = '<option value="">Owner / House</option>' + s.salesmen.map(function (r) {
       return `<option value="${esc(r.id)}">${esc(r.name)}</option>`;
     }).join('');
-    repSel.innerHTML = repOpts;
+    if (prevRep) repSel.value = prevRep;
+
     repFilter.innerHTML = '<option value="all">All Salesmen</option>' + s.salesmen.map(function (r) {
       return `<option value="${esc(r.id)}">${esc(r.name)}</option>`;
     }).join('');
+    if (prevRepF) repFilter.value = prevRepF;
 
     const locSel = document.getElementById('no-location');
     const poLocSel = document.getElementById('po-location');
@@ -409,9 +661,10 @@
     locSel.innerHTML = locOpts;
     poLocSel.innerHTML = locOpts;
 
+    const selectedOrderLoc = locSel.value || (s.locations[0] && s.locations[0].id) || 'loc_main';
     const prodOpts = '<option value="">-- Select Product --</option>' + s.products.map(function (p) {
-      const avail = getOnHandTotal(p) - getReservedForProduct(p.id, s.orders);
-      return `<option value="${esc(p.id)}">${esc(p.sku)} — ${esc(p.name)} (${u.money(p.sellPrice)} | ${avail} avail)</option>`;
+      const storeQty = getOnHandForLocation(p, selectedOrderLoc);
+      return `<option value="${esc(p.id)}">${esc(p.sku)} — ${esc(p.name)} (${u.money(p.sellPrice)} | ${storeQty} in stock)</option>`;
     }).join('');
     document.getElementById('no-item-prod').innerHTML = prodOpts;
     document.getElementById('po-item-prod').innerHTML = prodOpts;
@@ -420,11 +673,11 @@
   function renderDraftOrderLines() {
     const wrap = document.getElementById('no-lines-wrap');
     if (!draftOrderLines.length) {
-      wrap.innerHTML = '<div class="small muted">No items added to this order yet. Pick a product above and click "+ Add Item".</div>';
+      wrap.innerHTML = '<div class="small muted">No items added yet. Pick a product above and click "+ Add Item".</div>';
     } else {
       wrap.innerHTML = `
         <table>
-          <thead><tr><th>SKU / Product</th><th class="num">Ordered</th><th class="num">Loaded Now</th><th class="num">Backorder</th><th class="num">Unit Price</th><th class="num">Line Total</th><th class="num">Margin</th><th></th></tr></thead>
+          <thead><tr><th>SKU / Product</th><th class="num">Ordered</th><th class="num">Loaded</th><th class="num">Backorder</th><th class="num">Unit Price</th><th class="num">Line Total</th><th class="num">Margin</th><th></th></tr></thead>
           <tbody>
             ${draftOrderLines.map(function (l, i) {
               const lineTot = (Number(l.qtyOrdered) || 0) * (Number(l.unitPrice) || 0);
@@ -439,7 +692,7 @@
                   <td class="num">${bo > 0 ? `<span class="badge badge-amber">${bo}</span>` : '0'}</td>
                   <td class="num">${u.money(l.unitPrice)}</td>
                   <td class="num"><strong>${u.money(lineTot)}</strong></td>
-                  <td class="num" style="color:${margin < (Number(l.minMarginPct) || 0) ? 'var(--danger)' : 'var(--primary-text)'};">${margin.toFixed(1)}%</td>
+                  <td class="num" style="color:${margin < (Number(l.minMarginPct) || 0) ? 'var(--lgds-red)' : 'var(--lgds-green)'};">${margin.toFixed(1)}%</td>
                   <td><button type="button" class="btn btn-sm btn-danger no-del-line" data-idx="${i}">✕</button></td>
                 </tr>
               `;
@@ -474,7 +727,7 @@
     return {
       id: document.getElementById('no-id').value || store.uid('ord'),
       orderNumber: document.getElementById('no-id').value
-        ? (s.orders.find(function (x) { return x.id === document.getElementById('no-id').value; }) || {}).orderNumber || ('ORD-' + (1000 + s.orders.length + 1))
+        ? ((s.orders.find(function (x) { return x.id === document.getElementById('no-id').value; }) || {}).orderNumber || ('ORD-' + (1000 + s.orders.length + 1)))
         : ('ORD-' + (1000 + s.orders.length + 1)),
       date: document.getElementById('no-date').value || store.todayISO(0),
       customerId: cust ? cust.id : '',
@@ -501,12 +754,12 @@
 
   /* ======================== DUAL FORMS MODAL (CUSTOMER + EMPLOYEE LOADER) ======================== */
   function openOrderDocModal(order, docKind) {
-    const companyName = ((store.load().companyProfile || {}).companyName) || 'TurfOps Supply & Turf Co.';
+    const companyName = ((store.load().companyProfile || {}).companyName) || 'LGDS Supply & Turf Co.';
     const m = calcOrderMetrics(order);
     const isLoader = docKind === 'loader';
 
     const tableHtml = isLoader
-      ? `<table><thead><tr><th>SKU / Barcode</th><th>Product Name</th><th class="num">Ordered</th><th class="num">Load Now</th><th class="num">Backorder</th><th>Loaded Check [ ]</th></tr></thead><tbody>${
+      ? `<table><thead><tr><th>SKU / Barcode</th><th>Product Name</th><th class="num">Ordered</th><th class="num">Load Now</th><th class="num">Backorder</th><th>Loaded [ ]</th></tr></thead><tbody>${
           (order.lines || []).map(function (l) {
             const bo = Math.max(0, (Number(l.qtyOrdered) || 0) - (Number(l.qtyLoaded) || 0));
             return `<tr><td>${esc(l.sku || '—')}<div class="small muted">${esc(l.barcode || '')}</div></td><td><strong>${esc(l.name)}</strong></td><td class="num"><strong>${l.qtyOrdered}</strong></td><td class="num">${l.qtyLoaded}</td><td class="num">${bo}</td><td style="text-align:center;">☐ Verified</td></tr>`;
@@ -519,7 +772,7 @@
         }</tbody></table>`;
 
     const docBodyHtml = `
-      <div style="border-bottom:2px solid #16a34a; padding-bottom:0.65rem; margin-bottom:0.85rem; display:flex; justify-content:space-between; align-items:flex-start;">
+      <div style="border-bottom:2px solid #22c55e; padding-bottom:0.65rem; margin-bottom:0.85rem; display:flex; justify-content:space-between; align-items:flex-start;">
         <div>
           <h2 style="margin:0; font-size:1.25rem;">${esc(companyName)}</h2>
           <div class="small muted">${isLoader ? 'EMPLOYEE LOADING TICKET / PICK SHEET (NO PRICING)' : 'CUSTOMER ORDER FORM / INVOICE'}</div>
@@ -530,7 +783,7 @@
         </div>
       </div>
 
-      <div class="grid grid-2" style="margin-bottom:0.85rem; background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.7rem;">
+      <div class="grid grid-2" style="margin-bottom:0.85rem; background:var(--lgds-surface-2); border:1px solid var(--lgds-border); border-radius:8px; padding:0.7rem;">
         <div class="small">
           <strong>Customer:</strong> ${esc(order.customerName)}<br>
           ${order.customerAddress ? `${esc(order.customerAddress)}<br>` : ''}
@@ -539,7 +792,7 @@
         <div class="small">
           <strong>Fulfillment:</strong> ${order.fulfillment === 'delivery' ? 'Delivery' : 'Customer Pickup'} ${order.deliveryDate ? `(${esc(order.deliveryDate)})` : ''}<br>
           <strong>Driver / Loader:</strong> ${esc(order.driver || 'Unassigned')}<br>
-          ${!isLoader ? `<strong>Payment:</strong> ${esc(order.payStatus.toUpperCase())} (${esc(order.payMethod || '')})` : `<strong>Order Status:</strong> ${esc(order.status.toUpperCase())}`}
+          ${!isLoader ? `<strong>Payment:</strong> ${esc(order.payStatus.toUpperCase())} (${esc(order.payMethod || '')})` : `<strong>Status:</strong> ${esc(order.status.toUpperCase())}`}
         </div>
       </div>
 
@@ -556,7 +809,7 @@
         </div>
       ` : ''}
 
-      ${order.notes ? `<div class="small" style="margin-top:0.75rem; padding:0.55rem; background:var(--surface-alt); border:1px solid var(--border); border-radius:6px;"><strong>Notes:</strong> ${esc(order.notes)}</div>` : ''}
+      ${order.notes ? `<div class="small" style="margin-top:0.75rem; padding:0.55rem; background:var(--lgds-surface-2); border:1px solid var(--lgds-border); border-radius:6px;"><strong>Notes:</strong> ${esc(order.notes)}</div>` : ''}
     `;
 
     const plainText = isLoader
@@ -574,12 +827,12 @@
           <h3 style="margin:0;">${isLoader ? '🚚 Employee Loading Form' : '📄 Customer Order Form / Invoice'}</h3>
           <button type="button" class="btn btn-sm" id="docm-close">✕</button>
         </div>
-        <div style="border:1px solid var(--border); border-radius:var(--radius-sm); padding:1rem; background:var(--surface);">${docBodyHtml}</div>
+        <div style="border:1px solid var(--lgds-border); border-radius:8px; padding:1rem;">${docBodyHtml}</div>
         <div class="row" style="justify-content:space-between; margin-top:0.9rem;">
           <div class="row">
             <button type="button" class="btn btn-primary btn-sm" id="docm-print">🖨 Print / PDF</button>
-            <button type="button" class="btn btn-soft btn-sm" id="docm-copy">📋 Copy</button>
-            ${order.customerEmail && !isLoader ? `<a class="btn btn-soft btn-sm" href="mailto:${encodeURIComponent(order.customerEmail)}?subject=${encodeURIComponent('Order ' + order.orderNumber + ' - ' + companyName)}&body=${encodeURIComponent(plainText)}">📧 Email Customer</a>` : ''}
+            <button type="button" class="btn btn-sm" id="docm-copy">📋 Copy</button>
+            ${order.customerEmail && !isLoader ? `<a class="btn btn-sm" href="mailto:${encodeURIComponent(order.customerEmail)}?subject=${encodeURIComponent('Order ' + order.orderNumber + ' - ' + companyName)}&body=${encodeURIComponent(plainText)}">📧 Email Customer</a>` : ''}
           </div>
           <button type="button" class="btn btn-sm" id="docm-done">Close</button>
         </div>
@@ -596,7 +849,7 @@
       win.print();
     });
     backdrop.querySelector('#docm-copy').addEventListener('click', function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(plainText).then(function () { layout.toast('Copied to clipboard!'); });
+      if (navigator.clipboard) navigator.clipboard.writeText(plainText).then(function () { toast('Copied to clipboard!'); });
     });
     backdrop.querySelector('#docm-close').addEventListener('click', function () { backdrop.remove(); });
     backdrop.querySelector('#docm-done').addEventListener('click', function () { backdrop.remove(); });
@@ -637,7 +890,7 @@
           <td><strong>${esc(o.customerName)}</strong><div class="small muted">${o.fulfillment === 'delivery' ? '🚚 Delivery' : '🏪 Pickup'}${o.deliveryDate ? ' • ' + esc(o.deliveryDate) : ''}${o.driver ? ' • Driver: ' + esc(o.driver) : ''}</div></td>
           <td><div class="small">${esc(itemSummary || 'No items')}</div><div class="small muted">Store: ${esc(o.locationName || 'Main')}</div></td>
           <td>${esc(o.salesmanName || 'Owner')}</td>
-          <td class="num"><strong>${u.money(m.revenue)}</strong><div class="small muted" style="color:var(--primary-text);">+${u.money(m.profit)} (${m.marginPct.toFixed(0)}%)</div></td>
+          <td class="num"><strong>${u.money(m.revenue)}</strong><div class="small" style="color:var(--lgds-green);">+${u.money(m.profit)} (${m.marginPct.toFixed(0)}%)</div></td>
           <td>
             <select class="input ord-status-sel" data-id="${esc(o.id)}" style="padding:0.3rem; font-size:0.8rem;">
               <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Pending</option>
@@ -761,7 +1014,7 @@
         const emailBody = `Customer Summary for ${c.name}\nYTD Spend: ${u.money(ytdSpend)}\nThis Month: ${u.money(monthSpend)}\nOpen Balance: ${u.money(unpaidAmt)}\nTotal Orders: ${custOrders.length}`;
 
         return `
-          <div style="border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem; background:var(--surface-alt);">
+          <div class="inv-hi-row" style="flex-direction:column; align-items:stretch;">
             <div class="row" style="justify-content:space-between;">
               <div>
                 <strong>${esc(c.name)}</strong>
@@ -770,16 +1023,16 @@
                 <div class="small muted">${esc(c.contact || '')} ${c.phone ? '• ' + esc(c.phone) : ''} ${c.email ? '• ' + esc(c.email) : ''}</div>
               </div>
               <div class="row" style="gap:0.25rem;">
-                ${c.email ? `<a class="btn btn-sm btn-soft" href="mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('Account Summary - ' + c.name)}&body=${encodeURIComponent(emailBody)}" title="Email Customer Summary">📧</a>` : ''}
+                ${c.email ? `<a class="btn btn-sm" href="mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('Account Summary - ' + c.name)}&body=${encodeURIComponent(emailBody)}" title="Email Customer Summary">📧</a>` : ''}
                 <button type="button" class="btn btn-sm sc-edit-btn" data-id="${esc(c.id)}">Edit</button>
                 <button type="button" class="btn btn-sm btn-danger sc-del-btn" data-id="${esc(c.id)}">✕</button>
               </div>
             </div>
-            <div class="small" style="margin-top:0.45rem; display:flex; gap:1rem; flex-wrap:wrap;">
+            <div class="small" style="display:flex; gap:1rem; flex-wrap:wrap;">
               <span>YTD Spend: <strong>${u.money(ytdSpend)}</strong></span>
               <span>Month: <strong>${u.money(monthSpend)}</strong></span>
               <span>Orders: <strong>${custOrders.length}</strong></span>
-              <span style="color:${unpaidAmt > 0 ? 'var(--danger)' : 'var(--primary-text)'};">Unpaid: <strong>${u.money(unpaidAmt)}</strong></span>
+              <span style="color:${unpaidAmt > 0 ? 'var(--lgds-red)' : 'var(--lgds-green)'};">Unpaid: <strong>${u.money(unpaidAmt)}</strong></span>
             </div>
           </div>
         `;
@@ -799,7 +1052,7 @@
         const yearProfit = repOrders.filter(function (o) { return String(o.date || '').startsWith(curYear); })
           .reduce(function (sum, o) { return sum + calcOrderMetrics(o).profit; }, 0);
         return `
-          <div style="border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.75rem; background:var(--surface-alt);">
+          <div class="inv-hi-row" style="flex-direction:column; align-items:stretch;">
             <div class="row" style="justify-content:space-between;">
               <strong>👔 ${esc(r.name)}</strong>
               <div class="row" style="gap:0.25rem;">
@@ -807,10 +1060,10 @@
                 <button type="button" class="btn btn-sm btn-danger sr-del-btn" data-id="${esc(r.id)}">✕</button>
               </div>
             </div>
-            <div class="small" style="margin-top:0.35rem;">
+            <div class="small">
               Month Sales: <strong>${u.money(monthRev)}</strong> / ${u.money(r.monthGoal)} • Year Sales: <strong>${u.money(yearRev)}</strong> / ${u.money(r.yearGoal)}
             </div>
-            <div class="small muted">YTD Profit: <strong>${u.money(yearProfit)}</strong> (Goal: ${u.money(r.profitGoal)}) • Total Orders: ${repOrders.length}</div>
+            <div class="small muted">YTD Profit: <strong style="color:var(--lgds-green);">${u.money(yearProfit)}</strong> (Goal: ${u.money(r.profitGoal)}) • Orders: ${repOrders.length}</div>
           </div>
         `;
       }).join('');
@@ -851,12 +1104,11 @@
 
     document.getElementById('rep-sup-kpis').innerHTML = `
       <div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-value">${u.money(totals.rev)}</div><div class="kpi-note">${periodOrders.length} orders</div></div>
-      <div class="kpi"><div class="kpi-label">Cost of Goods Sold</div><div class="kpi-value">${u.money(totals.cogs)}</div><div class="kpi-note">Material + Landed Freight</div></div>
-      <div class="kpi"><div class="kpi-label">Gross Profit &amp; Margin</div><div class="kpi-value" style="color:var(--primary-text);">${u.money(totals.profit)}</div><div class="kpi-note">${gm.toFixed(1)}% Gross Margin</div></div>
-      <div class="kpi"><div class="kpi-label">Paid / Unpaid AR</div><div class="kpi-value">${u.money(totals.paid)}</div><div class="kpi-note">${u.money(totals.unpaid)} open balance</div></div>
+      <div class="kpi"><div class="kpi-label">Cost of Goods Sold</div><div class="kpi-value">${u.money(totals.cogs)}</div><div class="kpi-note">Material + Freight</div></div>
+      <div class="kpi"><div class="kpi-label">Gross Profit &amp; Margin</div><div class="kpi-value" style="color:var(--lgds-green);">${u.money(totals.profit)}</div><div class="kpi-note">${gm.toFixed(1)}% Margin</div></div>
+      <div class="kpi"><div class="kpi-label">Paid / Unpaid AR</div><div class="kpi-value">${u.money(totals.paid)}</div><div class="kpi-note">${u.money(totals.unpaid)} open</div></div>
     `;
 
-    // Breakdown by Product & by Customer
     const byProd = {};
     const byCust = {};
     periodOrders.forEach(function (o) {
@@ -899,11 +1151,10 @@
         }</tbody></table>`
       : '<p class="small muted">No customer sales in selected period.</p>';
 
-    // Year-over-Year Monthly Trend
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     document.getElementById('rep-yoy-table').innerHTML = `
       <table>
-        <thead><tr><th>Month</th><th class="num">${lastYearStr} Sales</th><th class="num">${curYearNum} Sales</th><th class="num">${curYearNum} Profit</th><th class="num">YoY Change</th></tr></thead>
+        <thead><tr><th>Month</th><th class="num">${lastYearStr} Sales</th><th class="num">${curYearNum} Sales</th><th class="num">${curYearNum} Profit</th><th class="num">YoY Δ</th></tr></thead>
         <tbody>
           ${monthNames.map(function (mn, idx) {
             const mm = String(idx + 1).padStart(2, '0');
@@ -915,37 +1166,33 @@
             const curRev = curOrd.reduce(function (sum, o) { return sum + calcOrderMetrics(o).revenue; }, 0);
             const curProf = curOrd.reduce(function (sum, o) { return sum + calcOrderMetrics(o).profit; }, 0);
             const diff = curRev - prevRev;
-            return `<tr><td><strong>${mn}</strong></td><td class="num">${u.money(prevRev)}</td><td class="num"><strong>${u.money(curRev)}</strong></td><td class="num">${u.money(curProf)}</td><td class="num" style="color:${diff >= 0 ? 'var(--primary-text)' : 'var(--danger)'};">${diff >= 0 ? '+' : ''}${u.money(diff)}</td></tr>`;
+            return `<tr><td><strong>${mn}</strong></td><td class="num">${u.money(prevRev)}</td><td class="num"><strong>${u.money(curRev)}</strong></td><td class="num">${u.money(curProf)}</td><td class="num" style="color:${diff >= 0 ? 'var(--lgds-green)' : 'var(--lgds-red)'};">${diff >= 0 ? '+' : ''}${u.money(diff)}</td></tr>`;
           }).join('')}
         </tbody>
       </table>
     `;
 
-    // Forecasting: Slow moving & reorder suggestions
     const alerts = [];
     s.products.forEach(function (p) {
-      const onHand = getOnHandTotal(p);
-      const res = getReservedForProduct(p.id, s.orders);
-      const avail = onHand - res;
-      const sold = getSoldForProduct(p.id, s.orders);
-      if (avail <= (Number(p.reorderPoint) || 0)) {
-        alerts.push(`<div class="todo-item" style="border-left:4px solid var(--danger); justify-content:space-between;"><div class="small"><strong>Reorder Recommended: ${esc(p.name)}</strong><div class="muted">${avail} available (min ${p.reorderPoint || 0}) • Supplier: ${esc(p.supplier || 'TBD')}</div></div><span class="badge badge-red">Buy Stock</span></div>`);
-      } else if (sold === 0 && onHand > 0) {
-        alerts.push(`<div class="todo-item" style="border-left:4px solid var(--warn); justify-content:space-between;"><div class="small"><strong>Slow-Moving Stock: ${esc(p.name)}</strong><div class="muted">${onHand} on hand with 0 units sold${p.lastPurchaseDate ? ' (Last bought ' + esc(p.lastPurchaseDate) + ')' : ''}</div></div><span class="badge badge-amber">Slow Mover</span></div>`);
+      const inStock = getOnHandForLocation(p, 'all');
+      const sold = getSoldForProduct(p.id, s.orders, 'all');
+      if (inStock <= (Number(p.reorderPoint) || 0)) {
+        alerts.push(`<div class="todo-item" style="border-left:4px solid var(--lgds-red); justify-content:space-between;"><div class="small"><strong>Reorder Recommended: ${esc(p.name)}</strong><div class="muted">${inStock} in stock (min ${p.reorderPoint || 0}) • Supplier: ${esc(p.supplier || 'TBD')}</div></div><span class="badge badge-red">Buy Stock</span></div>`);
+      } else if (sold === 0 && inStock > 0) {
+        alerts.push(`<div class="todo-item" style="border-left:4px solid var(--lgds-amber); justify-content:space-between;"><div class="small"><strong>Slow-Moving Stock: ${esc(p.name)}</strong><div class="muted">${inStock} in stock with 0 sold${p.lastPurchaseDate ? ' (Last bought ' + esc(p.lastPurchaseDate) + ')' : ''}</div></div><span class="badge badge-amber">Slow Mover</span></div>`);
       }
     });
     document.getElementById('rep-forecast-alerts').innerHTML = alerts.length
       ? alerts.join('')
       : '<div class="empty-state">Inventory turns &amp; stock levels look healthy!</div>';
 
-    // Audit trail
     document.getElementById('rep-audit-table').innerHTML = s.auditLogs.length
       ? `<table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Item / Target</th><th>Details</th><th class="num">Qty Δ</th></tr></thead><tbody>${
           s.auditLogs.slice(0, 80).map(function (a) {
             return `<tr><td class="small">${esc(a.timestamp)}</td><td class="small">${esc(a.user)}</td><td><span class="badge">${esc(a.action)}</span></td><td><strong>${esc(a.target)}</strong></td><td class="small muted">${esc(a.details)}</td><td class="num">${a.delta !== '' ? (Number(a.delta) > 0 ? '+' + a.delta : a.delta) : '—'}</td></tr>`;
           }).join('')
         }</tbody></table>`
-      : '<div class="empty-state">No inventory or order audit entries recorded yet.</div>';
+      : '<div class="empty-state">No audit trail events recorded yet.</div>';
   }
 
   /* ======================== DAILY EMAIL DIGEST MODAL ======================== */
@@ -957,7 +1204,7 @@
     const todayOrds = s.orders.filter(function (o) { return o.date === today; });
 
     const txt = [
-      `Daily Supply & Order Report — ${today}`,
+      `LGDS Analytics Daily Order Report — ${today}`,
       `Today's Orders: ${todayOrds.length} | Open Fulfillment: ${openOrds.length} | Unpaid Invoices: ${unpaidOrds.length}`,
       '',
       '--- OPEN / READY ORDERS ---',
@@ -979,11 +1226,11 @@
           <h3 style="margin:0;">📧 Daily Order &amp; Invoice Report</h3>
           <button type="button" class="btn btn-sm" id="dor-close">✕</button>
         </div>
-        <pre style="white-space:pre-wrap; font-family:inherit; font-size:0.86rem; background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.85rem; margin:0 0 0.85rem;">${esc(txt)}</pre>
+        <pre style="white-space:pre-wrap; font-family:inherit; font-size:0.86rem; background:var(--lgds-surface-2); border:1px solid var(--lgds-border); border-radius:8px; padding:0.85rem; margin:0 0 0.85rem;">${esc(txt)}</pre>
         <div class="row" style="justify-content:space-between;">
           <div class="row">
-            <a class="btn btn-primary btn-sm" href="mailto:?subject=${encodeURIComponent('Daily Supply & Order Report - ' + today)}&body=${encodeURIComponent(txt)}">📧 Open in Email App</a>
-            <button type="button" class="btn btn-soft btn-sm" id="dor-copy">📋 Copy Report</button>
+            <a class="btn btn-primary btn-sm" href="mailto:?subject=${encodeURIComponent('LGDS Analytics Daily Report - ' + today)}&body=${encodeURIComponent(txt)}">📧 Open Email App</a>
+            <button type="button" class="btn btn-sm" id="dor-copy">📋 Copy Report</button>
           </div>
           <button type="button" class="btn btn-sm" id="dor-done">Close</button>
         </div>
@@ -991,7 +1238,7 @@
     `;
     document.body.appendChild(backdrop);
     backdrop.querySelector('#dor-copy').addEventListener('click', function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { layout.toast('Daily report copied!'); });
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('Daily report copied!'); });
     });
     backdrop.querySelector('#dor-close').addEventListener('click', function () { backdrop.remove(); });
     backdrop.querySelector('#dor-done').addEventListener('click', function () { backdrop.remove(); });
@@ -1000,9 +1247,9 @@
 
   function renderAll() {
     const s = getSupply();
+    renderInventoryTab(s);
     populateOrderDropdowns(s);
     renderDashboard(s);
-    renderInventoryTab(s);
     renderDraftOrderLines();
     renderOrdersTab(s);
     renderDraftPOLines();
@@ -1011,14 +1258,18 @@
     renderReportsTab(s);
   }
 
-  function checkAndMountOwnerHQ() {
-    let isOwner = Boolean(window.__TURF_IS_OWNER__);
+  function checkAndMountOwnerHQ(detail) {
+    let isOwner = Boolean(window.__TURF_IS_OWNER__) || Boolean(detail && detail.isOwner);
+    let email = (detail && detail.user && detail.user.email) || '';
     if (!isOwner) {
       try {
         const cached = JSON.parse(window.sessionStorage.getItem('turfops_whop_verified_v1') || 'null');
         if (cached && cached.membership && cached.membership.status === 'owner') isOwner = true;
       } catch (e) {}
     }
+    const emailEl = document.getElementById('lgds-account-email');
+    if (emailEl && email) emailEl.textContent = email;
+
     const guard = document.getElementById('supply-owner-guard');
     const app = document.getElementById('supply-app');
     if (isOwner) {
@@ -1032,23 +1283,62 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    layout.init('supply');
     document.getElementById('no-date').value = store.todayISO(0);
     document.getElementById('po-order-date').value = store.todayISO(0);
 
     checkAndMountOwnerHQ();
-    window.addEventListener('turfops:unlocked', checkAndMountOwnerHQ);
-    window.addEventListener('turfops:synced', checkAndMountOwnerHQ);
+    window.addEventListener('turfops:unlocked', function (e) { checkAndMountOwnerHQ(e.detail); });
+    window.addEventListener('turfops:synced', function () { checkAndMountOwnerHQ(); });
 
-    document.getElementById('supply-subnav').addEventListener('click', function (e) {
-      const btn = e.target.closest('button[data-stab]');
-      if (btn) switchSubTab(btn.dataset.stab);
+    // Mobile dropdown toggle & Profile dropdown
+    const mobBtn = document.getElementById('mobile-nav-btn');
+    const mobDrop = document.getElementById('mobile-nav-dropdown');
+    const profBtn = document.getElementById('lgds-profile-btn');
+    const profDrop = document.getElementById('lgds-profile-dropdown');
+
+    mobBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      profDrop.classList.remove('open');
+      mobDrop.classList.toggle('open');
+    });
+    profBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      mobDrop.classList.remove('open');
+      profDrop.classList.toggle('open');
+    });
+    document.addEventListener('click', function () {
+      mobDrop.classList.remove('open');
+      profDrop.classList.remove('open');
+    });
+
+    document.getElementById('lgds-mode-toggle').addEventListener('click', function () {
+      const cur = document.documentElement.getAttribute('data-lgds-mode') || 'dark';
+      applyLgdsMode(cur === 'dark' ? 'light' : 'dark');
+    });
+    document.getElementById('lgds-signout-btn').addEventListener('click', function () {
+      if (window.TurfAuth && window.TurfAuth.signOut) window.TurfAuth.signOut();
+    });
+
+    // Shared click handler for BOTH desktop sidebar & mobile dropdown
+    document.querySelectorAll('.lgds-nav-btn[data-stab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchSubTab(btn.dataset.stab);
+      });
+    });
+
+    document.getElementById('global-loc-filter').addEventListener('change', function () {
+      renderDashboard(getSupply());
+    });
+    document.getElementById('dash-period-filter').addEventListener('change', function () {
+      renderDashboard(getSupply());
     });
 
     document.getElementById('sup-quick-new-order').addEventListener('click', function () { switchSubTab('new-order'); });
+    document.getElementById('sidebar-new-order-btn').addEventListener('click', function () { switchSubTab('new-order'); });
     document.getElementById('dash-manage-reps-btn').addEventListener('click', function () { switchSubTab('customers'); });
     document.getElementById('dash-view-unpaid-btn').addEventListener('click', function () { switchSubTab('orders'); });
     document.getElementById('dash-go-inv-btn').addEventListener('click', function () { switchSubTab('inventory'); });
+    document.getElementById('dash-view-reports-btn').addEventListener('click', function () { switchSubTab('reports'); });
     document.getElementById('sup-daily-email-btn').addEventListener('click', openDailyOrderReportModal);
 
     /* Store Locations */
@@ -1063,7 +1353,7 @@
       });
       document.getElementById('sup-loc-name').value = '';
       document.getElementById('sup-loc-addr').value = '';
-      layout.toast(`Added store "${name}"!`);
+      toast(`Added store "${name}"!`);
       renderAll();
     });
 
@@ -1116,20 +1406,20 @@
         reorderPoint: Number(document.getElementById('sp-reorder').value) || 0,
         supplier: document.getElementById('sp-supplier').value.trim(),
         lastPurchaseDate: document.getElementById('sp-last-purch').value,
-        unitLabel: document.getElementById('sp-unit-label').value.trim() || 'unit',
+        unitLabel: document.getElementById('sp-unit-label').value.trim() || 'units',
         stockByLocation: stockMap
       };
       updateSupply(function (s, d) {
         const idx = s.products.findIndex(function (x) { return x.id === prodObj.id; });
         if (idx >= 0) {
           s.products[idx] = Object.assign({}, s.products[idx], prodObj);
-          logAudit(s, d, 'Product Updated', prodObj.name, `Total stock: ${getOnHandTotal(prodObj)}`);
+          logAudit(s, d, 'Product Updated', prodObj.name, `Total stock: ${getOnHandForLocation(prodObj, 'all')}`);
         } else {
           s.products.push(prodObj);
-          logAudit(s, d, 'Product Added', prodObj.name, `Initial stock: ${getOnHandTotal(prodObj)}`, getOnHandTotal(prodObj));
+          logAudit(s, d, 'Product Added', prodObj.name, `Initial stock: ${getOnHandForLocation(prodObj, 'all')}`, getOnHandForLocation(prodObj, 'all'));
         }
       });
-      layout.toast(id ? 'Product updated!' : 'Product added to inventory!');
+      toast(id ? 'Product updated!' : 'Product added to inventory!');
       clearProductForm();
       renderAll();
     });
@@ -1149,11 +1439,11 @@
         if (!prod) return;
         const locId = (s.locations[0] && s.locations[0].id) || 'loc_main';
         const curQty = Number((prod.stockByLocation || {})[locId]) || 0;
-        const deltaStr = prompt(`Adjust "${prod.name}" stock at ${s.locations[0].name} (current: ${curQty}). Enter + or - number (e.g., -2 damaged, +10 restock):`, '0');
+        const deltaStr = prompt(`Adjust "${prod.name}" stock at ${s.locations[0].name} (current: ${curQty}). Enter + or - number:`, '0');
         if (deltaStr === null) return;
         const delta = Number(deltaStr);
         if (!delta) return;
-        const reason = prompt('Reason for adjustment (damage, audit, return, manual):', 'Manual correction') || 'Manual adjustment';
+        const reason = prompt('Reason (damage, return, audit):', 'Manual adjustment') || 'Manual adjustment';
         updateSupply(function (sup, d) {
           const item = sup.products.find(function (p) { return p.id === prod.id; });
           if (!item.stockByLocation) item.stockByLocation = {};
@@ -1176,7 +1466,7 @@
         document.getElementById('sp-reorder').value = p.reorderPoint || 0;
         document.getElementById('sp-supplier').value = p.supplier || '';
         document.getElementById('sp-last-purch').value = p.lastPurchaseDate || '';
-        document.getElementById('sp-unit-label').value = p.unitLabel || 'unit';
+        document.getElementById('sp-unit-label').value = p.unitLabel || 'units';
         document.getElementById('sup-prod-form-title').textContent = `Editing: ${p.name}`;
         document.getElementById('sup-prod-cancel').style.display = 'inline-flex';
         renderInventoryTab(s);
@@ -1198,12 +1488,12 @@
       const s = getSupply();
       const rows = [['SKU', 'Name', 'Category', 'OnHand', 'UnitCost', 'LandedCost', 'SellPrice', 'MinMarginPct', 'ReorderPoint', 'Supplier', 'LastPurchaseDate']];
       s.products.forEach(function (p) {
-        rows.push([p.sku, p.name, p.category, getOnHandTotal(p), p.unitCost, p.landedCost, p.sellPrice, p.minMarginPct, p.reorderPoint, p.supplier, p.lastPurchaseDate || '']);
+        rows.push([p.sku, p.name, p.category, getOnHandForLocation(p, 'all'), p.unitCost, p.landedCost, p.sellPrice, p.minMarginPct, p.reorderPoint, p.supplier, p.lastPurchaseDate || '']);
       });
       const csv = rows.map(function (r) { return r.map(function (v) { return `"${String(v == null ? '' : v).replace(/"/g, '""')}"`; }).join(','); }).join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = `supply-inventory-${store.todayISO(0)}.csv`;
+      a.download = `lgds-inventory-${store.todayISO(0)}.csv`;
       a.click();
     });
 
@@ -1235,20 +1525,24 @@
               reorderPoint: Number(cols[8]) || 5,
               supplier: cols[9] || '',
               lastPurchaseDate: cols[10] || '',
-              unitLabel: 'unit',
+              unitLabel: 'units',
               stockByLocation: st
             });
             imported++;
           }
           if (imported) logAudit(s, d, 'CSV Import', `${imported} products`, file.name);
         });
-        layout.toast(`Imported ${imported} products!`);
+        toast(`Imported ${imported} products!`);
         renderAll();
       };
       reader.readAsText(file);
     });
 
     /* Order Entry */
+    document.getElementById('no-location').addEventListener('change', function () {
+      populateOrderDropdowns(getSupply());
+    });
+
     document.getElementById('no-customer').addEventListener('change', function (e) {
       const c = getSupply().customers.find(function (x) { return x.id === e.target.value; });
       if (c) {
@@ -1285,7 +1579,7 @@
     document.getElementById('no-add-line-btn').addEventListener('click', function () {
       const pid = document.getElementById('no-item-prod').value;
       const p = getSupply().products.find(function (x) { return x.id === pid; });
-      if (!p) { layout.toast('Select a product first.'); return; }
+      if (!p) { toast('Select a product first.'); return; }
       draftOrderLines.push({
         productId: p.id,
         sku: p.sku,
@@ -1325,9 +1619,9 @@
       document.getElementById('no-driver').value = '';
       document.getElementById('no-delivery-fee').value = '0.00';
       document.getElementById('no-discount-pct').value = '0';
-      document.getElementById('no-status').value = 'pending';
+      document.getElementById('no-status').value = 'confirmed';
       document.getElementById('no-pay-status').value = 'unpaid';
-      document.getElementById('no-form-title').textContent = '🛒 Create Customer Sales Order / Quote';
+      document.getElementById('no-form-title').textContent = '🛒 Create Customer Sales Order';
       draftOrderLines = [];
       renderDraftOrderLines();
     }
@@ -1336,26 +1630,25 @@
     document.getElementById('sup-order-form').addEventListener('submit', function (e) {
       e.preventDefault();
       if (!draftOrderLines.length) {
-        layout.toast('Add at least one item to the order.');
+        toast('Add at least one item to the order.');
         return;
       }
       const ordObj = readDraftOrderObject();
       updateSupply(function (s, d) {
         const idx = s.orders.findIndex(function (x) { return x.id === ordObj.id; });
         if (idx >= 0) {
-          const prev = s.orders[idx];
-          const updated = Object.assign({}, prev, ordObj);
-          syncOrderStockState(s, d, updated, updated.status);
+          const updated = Object.assign({}, s.orders[idx], ordObj);
+          reconcileOrderInventory(s, d, updated, updated.status === 'cancelled');
           s.orders[idx] = updated;
           logAudit(s, d, 'Order Edited', updated.orderNumber, `${updated.customerName} (${updated.status})`);
         } else {
-          ordObj.stockDeducted = false;
-          syncOrderStockState(s, d, ordObj, ordObj.status);
+          ordObj.deductedLines = [];
+          reconcileOrderInventory(s, d, ordObj, ordObj.status === 'cancelled');
           s.orders.unshift(ordObj);
           logAudit(s, d, 'Order Created', ordObj.orderNumber, `${ordObj.customerName} (${u.money(calcOrderMetrics(ordObj).revenue)})`);
         }
       });
-      layout.toast(`Saved ${ordObj.orderNumber}!`);
+      toast(`${ordObj.orderNumber} saved — stock deducted & analytics updated!`);
       clearOrderForm();
       renderAll();
       switchSubTab('orders');
@@ -1374,11 +1667,11 @@
       updateSupply(function (s, d) {
         const ord = s.orders.find(function (x) { return x.id === oid; });
         if (!ord) return;
-        syncOrderStockState(s, d, ord, nextStatus);
+        reconcileOrderInventory(s, d, ord, nextStatus === 'cancelled');
         ord.status = nextStatus;
         logAudit(s, d, 'Order Status', ord.orderNumber, `Changed to ${nextStatus}`);
       });
-      layout.toast('Order status updated!');
+      toast('Order status & inventory updated!');
       renderAll();
     });
 
@@ -1417,7 +1710,7 @@
         document.getElementById('no-driver').value = o.driver || '';
         document.getElementById('no-delivery-fee').value = o.deliveryFee || 0;
         document.getElementById('no-discount-pct').value = o.discountPct || 0;
-        document.getElementById('no-status').value = o.status || 'pending';
+        document.getElementById('no-status').value = o.status || 'confirmed';
         document.getElementById('no-pay-status').value = o.payStatus || 'unpaid';
         document.getElementById('no-pay-method').value = o.payMethod || 'Invoice / Net 30';
         document.getElementById('no-notes').value = o.notes || '';
@@ -1426,11 +1719,11 @@
         renderDraftOrderLines();
         switchSubTab('new-order');
       } else if (delBtn) {
-        if (!confirm('Delete this order?')) return;
+        if (!confirm('Delete this order and restore deducted stock?')) return;
         updateSupply(function (sup, d) {
           const ord = sup.orders.find(function (x) { return x.id === delBtn.dataset.id; });
           if (ord) {
-            syncOrderStockState(sup, d, ord, 'cancelled');
+            reconcileOrderInventory(sup, d, ord, true);
             logAudit(sup, d, 'Order Deleted', ord.orderNumber, ord.customerName);
           }
           sup.orders = sup.orders.filter(function (x) { return x.id !== delBtn.dataset.id; });
@@ -1446,7 +1739,7 @@
     });
     document.getElementById('po-add-line-btn').addEventListener('click', function () {
       const p = getSupply().products.find(function (x) { return x.id === document.getElementById('po-item-prod').value; });
-      if (!p) { layout.toast('Select a product first.'); return; }
+      if (!p) { toast('Select a product first.'); return; }
       draftPOLines.push({
         productId: p.id,
         sku: p.sku,
@@ -1464,7 +1757,7 @@
     });
     document.getElementById('sup-po-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!draftPOLines.length) { layout.toast('Add at least one purchased item.'); return; }
+      if (!draftPOLines.length) { toast('Add at least one purchased item.'); return; }
       const locSel = document.getElementById('po-location');
       const po = {
         id: store.uid('po'),
@@ -1487,7 +1780,7 @@
       document.getElementById('po-supplier').value = '';
       document.getElementById('po-invoice').value = '';
       document.getElementById('po-freight').value = '0';
-      layout.toast(receiveNow ? 'Purchase saved & inventory restocked!' : 'Purchase order logged!');
+      toast(receiveNow ? 'Purchase saved & inventory restocked!' : 'Purchase order logged!');
       renderAll();
     });
     document.getElementById('po-tbody').addEventListener('click', function (e) {
@@ -1498,7 +1791,7 @@
           const po = s.purchases.find(function (x) { return x.id === recBtn.dataset.id; });
           if (po) applyPOReceipt(s, d, po);
         });
-        layout.toast('Stock received into warehouse!');
+        toast('Stock received into warehouse!');
         renderAll();
       } else if (delBtn) {
         if (!confirm('Delete this purchase record?')) return;
@@ -1540,7 +1833,7 @@
         else s.customers.push(cust);
       });
       document.getElementById('sc-clear-btn').click();
-      layout.toast('Customer saved!');
+      toast('Customer saved!');
       renderAll();
     });
     document.getElementById('sc-list').addEventListener('click', function (e) {
@@ -1586,7 +1879,7 @@
         else s.salesmen.push(rep);
       });
       document.getElementById('sr-clear-btn').click();
-      layout.toast('Salesman goal saved!');
+      toast('Salesman goal saved!');
       renderAll();
     });
     document.getElementById('sr-list').addEventListener('click', function (e) {
@@ -1620,7 +1913,7 @@
       const csv = rows.map(function (r) { return r.map(function (v) { return `"${String(v == null ? '' : v).replace(/"/g, '""')}"`; }).join(','); }).join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = `supply-sales-profit-${store.todayISO(0)}.csv`;
+      a.download = `lgds-sales-profit-${store.todayISO(0)}.csv`;
       a.click();
     }
     document.getElementById('sup-export-all-csv').addEventListener('click', downloadSalesCSV);
