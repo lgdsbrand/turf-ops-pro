@@ -228,7 +228,7 @@
     });
     const titleLabel = TAB_TITLES[key] || key;
     const desktopTitleEl = document.getElementById('desktop-active-title');
-    if (desktopTitleEl) desktopTitleEl.textContent = titleLabel.replace(/^[^\w]+/, '').trim();
+    if (desktopTitleEl) desktopTitleEl.textContent = titleLabel;
     const mobileBtn = document.getElementById('mobile-nav-btn');
     if (mobileBtn) mobileBtn.textContent = `${titleLabel} ▾`;
     const mobileDrop = document.getElementById('mobile-nav-dropdown');

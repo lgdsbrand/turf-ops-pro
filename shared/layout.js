@@ -96,6 +96,81 @@
     }, 2600);
   }
 
+  function buildFairwayMowerStageHtml() {
+    return `
+      <div class="jd-mow-stage" aria-hidden="true" title="Fairway Reel Mower Active">
+        <div class="jd-unmowed-blades"></div>
+        <div class="jd-unmowed-turf"></div>
+        <div class="jd-mowed-strip"></div>
+        <div class="jd-mower-actor">
+          <span class="jd-clip"></span>
+          <span class="jd-clip c2"></span>
+          <span class="jd-clip c3"></span>
+          <svg class="jd-mower-svg" viewBox="0 0 132 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- ROPS Rear Frame + Green Canopy Sunshade -->
+            <path d="M29 41 L32 10 L76 10 L72 22" stroke="#15803d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M26 9 Q54 4 84 9 L80 14 Q53 11 25 13 Z" fill="#16a34a" stroke="#14532d" stroke-width="1.2" />
+            <!-- Operator (Navy jacket, khaki pants, sunglasses, arms on wheel) -->
+            <path d="M46 37 L59 38 L66 49 L59 50 L54 43 L45 43 Z" fill="#b45309" />
+            <path d="M43 24 C45 21 53 21 55 25 L57 37 L44 37 Z" fill="#1e3a8a" />
+            <path d="M53 26 L66 32" stroke="#1e3a8a" stroke-width="4" stroke-linecap="round" />
+            <circle cx="50" cy="18.5" r="4.3" fill="#fdba74" />
+            <path d="M46 17 C46 13.5 54 13.5 54 17 Z" fill="#1e293b" />
+            <rect x="50.5" y="17.2" width="4.4" height="1.8" rx="0.8" fill="#0f172a" />
+            <!-- Steering Column & Wheel -->
+            <line x1="65" y1="31" x2="72" y2="48" stroke="#1f2937" stroke-width="3" stroke-linecap="round" />
+            <ellipse cx="64.5" cy="30.5" rx="4.6" ry="1.8" transform="rotate(-22 64.5 30.5)" stroke="#0f172a" stroke-width="2" fill="none" />
+            <!-- Yellow High-Back Seat -->
+            <path d="M39 27 L43 27 L45 38 L55 39 L55 42 L41 42 Z" fill="#eab308" stroke="#854d0e" stroke-width="0.9" />
+            <!-- Rear Engine Hood (John Deere Green + Yellow Stripe) -->
+            <path d="M12 48 L16 33 Q24 30 38 33 L42 48 Z" fill="#16a34a" stroke="#14532d" stroke-width="1.2" />
+            <path d="M14.5 40 L40 39 L40.5 42.5 L13.8 43.2 Z" fill="#facc15" />
+            <!-- Main Chassis & Fender Deck -->
+            <path d="M10 47 L89 45 L93 52 L14 54 Z" fill="#14532d" />
+            <path d="M56 44 Q74 37 87 46 L84 50 L56 50 Z" fill="#1f2937" />
+            <path d="M74 44 L89 43 L92 48 L75 49 Z" fill="#16a34a" />
+            <!-- Dual Front Headlights -->
+            <circle cx="91" cy="46.5" r="2.7" fill="#fef08a" stroke="#475569" stroke-width="0.9" />
+            <circle cx="96" cy="47.5" r="2.5" fill="#fef9c3" stroke="#475569" stroke-width="0.9" />
+            <!-- Hydraulic Push Arms to Mid & Front Reel Decks -->
+            <path d="M64 53 L83 61 L107 58" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round" fill="none" />
+            <path d="M88 49 Q104 49 114 57" stroke="#16a34a" stroke-width="2.3" fill="none" />
+            <!-- Mid Gang Reel Deck -->
+            <rect x="65" y="59" width="22" height="9" rx="3" fill="#16a34a" stroke="#14532d" stroke-width="1" />
+            <g class="jd-reel-spin">
+              <circle cx="76" cy="65" r="5" fill="#cbd5e1" stroke="#334155" stroke-width="1" />
+              <line x1="71" y1="65" x2="81" y2="65" stroke="#1e293b" stroke-width="1.2" />
+              <line x1="76" y1="60" x2="76" y2="70" stroke="#1e293b" stroke-width="1.2" />
+            </g>
+            <!-- Out-Front Wide Fairway Gang Reel Deck -->
+            <rect x="97" y="58" width="26" height="10" rx="3" fill="#16a34a" stroke="#14532d" stroke-width="1.1" />
+            <g class="jd-reel-spin">
+              <circle cx="110" cy="65" r="5.6" fill="#e2e8f0" stroke="#334155" stroke-width="1.1" />
+              <line x1="104.5" y1="65" x2="115.5" y2="65" stroke="#0f172a" stroke-width="1.3" />
+              <line x1="110" y1="59.5" x2="110" y2="70.5" stroke="#0f172a" stroke-width="1.3" />
+              <line x1="106" y1="61" x2="114" y2="69" stroke="#475569" stroke-width="1" />
+            </g>
+            <!-- Rear Steering Tire (smaller, yellow rim) -->
+            <g class="jd-wheel-spin">
+              <circle cx="23" cy="59" r="9.5" fill="#111827" stroke="#374151" stroke-width="1.5" />
+              <circle cx="23" cy="59" r="4.6" fill="#facc15" />
+              <circle cx="23" cy="59" r="1.5" fill="#1f2937" />
+              <line x1="23" y1="54.6" x2="23" y2="63.4" stroke="#854d0e" stroke-width="1" />
+            </g>
+            <!-- Front Big Turf Drive Tire (larger, yellow rim) -->
+            <g class="jd-wheel-spin">
+              <circle cx="51" cy="57.5" r="12.5" fill="#111827" stroke="#374151" stroke-width="1.8" />
+              <circle cx="51" cy="57.5" r="6.2" fill="#facc15" />
+              <circle cx="51" cy="57.5" r="2" fill="#1f2937" />
+              <line x1="45.2" y1="57.5" x2="56.8" y2="57.5" stroke="#854d0e" stroke-width="1.1" />
+              <line x1="51" y1="51.7" x2="51" y2="63.3" stroke="#854d0e" stroke-width="1.1" />
+            </g>
+          </svg>
+        </div>
+      </div>
+    `;
+  }
+
   function openThemeModal() {
     const store = global.TurfStore;
     const data = store.load();
@@ -485,6 +560,7 @@
           <div class="topbar-left">
             <button type="button" class="sidebar-toggle-btn" id="global-sidebar-toggle" title="Toggle Navigation">☰</button>
             <span class="topbar-page-name">${currentTab.icon} ${escapeHtml(currentTab.label)}</span>
+            ${buildFairwayMowerStageHtml()}
           </div>
 
           <div class="topbar-quick-pills">
