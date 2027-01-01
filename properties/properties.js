@@ -78,7 +78,7 @@
     const filtered = byHub.filter(function (p) {
       if (!query) return true;
       const hay = [
-        p.name, p.client, p.address, p.turfType, p.serviceType,
+        p.name, p.client, p.clientType, p.address, p.turfType, p.serviceType,
         p.lawnFreq, p.lawnPay, p.pestFreq, p.pestPay, p.notes
       ].join(' ').toLowerCase();
       return hay.includes(query);
@@ -128,6 +128,7 @@
               ${contactHtml}
             </div>
             <div class="row" style="gap:0.3rem;">
+              ${p.clientType ? `<span class="badge">${esc(p.clientType)}</span>` : ''}
               ${serviceBadges.join('')}
               ${p.turfType ? `<span class="badge">${esc(p.turfType)}</span>` : ''}
             </div>
@@ -240,6 +241,7 @@
     document.getElementById('prop-id').value = '';
     document.getElementById('prop-name').value = '';
     document.getElementById('prop-client').value = '';
+    document.getElementById('prop-client-type').value = 'Residential / Other';
     document.getElementById('prop-address').value = '';
     document.getElementById('prop-phone').value = '';
     document.getElementById('prop-email').value = '';
@@ -297,6 +299,7 @@
         id: id || undefined,
         name: document.getElementById('prop-name').value.trim(),
         client: document.getElementById('prop-client').value.trim(),
+        clientType: document.getElementById('prop-client-type').value,
         address: document.getElementById('prop-address').value.trim(),
         phone: document.getElementById('prop-phone').value.trim(),
         email: document.getElementById('prop-email').value.trim(),
@@ -332,6 +335,7 @@
         document.getElementById('prop-id').value = p.id;
         document.getElementById('prop-name').value = p.name;
         document.getElementById('prop-client').value = p.client || '';
+        document.getElementById('prop-client-type').value = p.clientType || 'Residential / Other';
         document.getElementById('prop-address').value = p.address || '';
         document.getElementById('prop-phone').value = p.phone || '';
         document.getElementById('prop-email').value = p.email || '';

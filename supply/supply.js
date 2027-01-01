@@ -713,6 +713,7 @@
       date: document.getElementById('no-date').value || store.todayISO(0),
       customerId: cust ? cust.id : '',
       customerName: cust ? cust.name : 'Walk-In Customer',
+      customerType: cust ? (cust.clientType || 'LLC / Contractor') : 'Walk-In',
       customerEmail: cust ? (cust.email || '') : '',
       customerPhone: cust ? (cust.phone || '') : '',
       customerAddress: cust ? (cust.address || '') : '',
@@ -974,14 +975,16 @@
     const curYear = today.slice(0, 4);
     const curMonth = today.slice(0, 7);
     const q = (document.getElementById('sc-search').value || '').trim().toLowerCase();
+    const typeF = document.getElementById('sc-filter-type') ? document.getElementById('sc-filter-type').value : 'all';
 
     const custFiltered = s.customers.filter(function (c) {
-      return !q || `${c.name} ${c.contact} ${c.email} ${c.phone}`.toLowerCase().includes(q);
+      if (typeF !== 'all' && (c.clientType || 'LLC / Contractor') !== typeF) return false;
+      return !q || `${c.name} ${c.clientType || ''} ${c.contact} ${c.email} ${c.phone}`.toLowerCase().includes(q);
     });
 
     const custEl = document.getElementById('sc-list');
     if (!custFiltered.length) {
-      custEl.innerHTML = '<div class="empty-state">No customers added yet. Create your first customer above.</div>';
+      custEl.innerHTML = '<div class="empty-state">No customers match this filter. Create your first customer above.</div>';
     } else {
       custEl.innerHTML = custFiltered.map(function (c) {
         const custOrders = s.orders.filter(function (o) { return o.customerId === c.id && o.status !== 'cancelled'; });
@@ -999,7 +1002,8 @@
             <div class="row" style="justify-content:space-between;">
               <div>
                 <strong>${esc(c.name)}</strong>
-                <span class="badge badge-blue" style="margin-left:0.35rem;">${esc(c.payMethod || 'Net 30')}</span>
+                <span class="badge" style="margin-left:0.35rem;">${esc(c.clientType || 'LLC / Contractor')}</span>
+                <span class="badge badge-blue" style="margin-left:0.25rem;">${esc(c.payMethod || 'Net 30')}</span>
                 ${c.discountPct ? `<span class="badge badge-green">${c.discountPct}% Off</span>` : ''}
                 <div class="small muted">${esc(c.contact || '')} ${c.phone ? '• ' + esc(c.phone) : ''} ${c.email ? '• ' + esc(c.email) : ''}</div>
               </div>
@@ -1176,6 +1180,181 @@
       : '<div class="empty-state">No audit trail events recorded yet.</div>';
   }
 
+  /* ======================== GOOGLE SHEETS BACKUP & AUTO-SYNC ======================== */
+  const APPS_SCRIPT_SNIPPET = `function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (data.inventoryRows) {
+    var invSheet = ss.getSheetByName('Inventory') || ss.insertSheet('Inventory');
+    invSheet.clearContents();
+    invSheet.getRange(1, 1, data.inventoryRows.length, data.inventoryRows[0].length).setValues(data.inventoryRows);
+  }
+  if (data.ordersRows) {
+    var ordSheet = ss.getSheetByName('Orders') || ss.insertSheet('Orders');
+    ordSheet.clearContents();
+    ordSheet.getRange(1, 1, data.ordersRows.length, data.ordersRows[0].length).setValues(data.ordersRows);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+  function buildSheetsPayload() {
+    const s = getSupply();
+    const invRows = [['SKU', 'Product Name', 'Category', 'Store Stock Breakdown', 'Total In Stock', 'Units Sold', 'Purchase Cost', 'Landed Cost', 'Sell Price', 'Margin %', 'Reorder Point', 'Supplier', 'Last Purchase Date']];
+    s.products.forEach(function (p) {
+      const inStock = getOnHandForLocation(p, 'all');
+      const sold = getSoldForProduct(p.id, s.orders, 'all');
+      const cost = Number(p.landedCost) || Number(p.unitCost) || 0;
+      const price = Number(p.sellPrice) || 0;
+      const margin = price > 0 ? (((price - cost) / price) * 100).toFixed(1) : '0.0';
+      const breakdown = s.locations.map(function (l) {
+        return `${l.name}: ${Number((p.stockByLocation || {})[l.id]) || 0}`;
+      }).join(' | ');
+      invRows.push([p.sku, p.name, p.category, breakdown, inStock, sold, Number(p.unitCost || 0).toFixed(2), Number(p.landedCost || 0).toFixed(2), price.toFixed(2), margin, p.reorderPoint || 0, p.supplier || '', p.lastPurchaseDate || '']);
+    });
+
+    const ordRows = [['Order #', 'Date', 'Customer', 'Client Type', 'Salesman', 'Store', 'Fulfillment', 'Delivery Date', 'Status', 'Payment Status', 'Items', 'Revenue', 'COGS', 'Gross Profit', 'Margin %']];
+    s.orders.forEach(function (o) {
+      const m = calcOrderMetrics(o);
+      const itemsText = (o.lines || []).map(function (l) { return `${l.qtyOrdered}x ${l.name}`; }).join('; ');
+      ordRows.push([o.orderNumber, o.date, o.customerName, o.customerType || '', o.salesmanName || 'Owner', o.locationName || '', o.fulfillment || '', o.deliveryDate || '', o.status, o.payStatus, itemsText, m.revenue.toFixed(2), m.cogs.toFixed(2), m.profit.toFixed(2), m.marginPct.toFixed(1)]);
+    });
+
+    return {
+      syncedAt: new Date().toISOString(),
+      inventoryRows: invRows,
+      ordersRows: ordRows
+    };
+  }
+
+  async function pushBackupToGoogleSheets(silent) {
+    const s = getSupply();
+    const url = (s.sheetsWebhookUrl || '').trim();
+    if (!url) {
+      if (!silent) toast('Paste your Google Apps Script Web App URL first.');
+      return false;
+    }
+    try {
+      const payload = buildSheetsPayload();
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      updateSupply(function (sup) {
+        sup.lastSheetsBackupAt = new Date().toLocaleString();
+      });
+      if (!silent) toast('Inventory & Orders backed up to Google Sheets!');
+      return true;
+    } catch (e) {
+      if (!silent) toast('Could not reach Google Sheets URL.');
+      return false;
+    }
+  }
+
+  function maybeAutoBackupToSheets() {
+    const s = getSupply();
+    if (s.sheetsAutoBackup && s.sheetsWebhookUrl) {
+      pushBackupToGoogleSheets(true);
+    }
+  }
+
+  function downloadRowsAsCSV(rows, filename) {
+    const csv = rows.map(function (r) {
+      return r.map(function (v) { return `"${String(v == null ? '' : v).replace(/"/g, '""')}"`; }).join(',');
+    }).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = filename;
+    a.click();
+  }
+
+  function openGoogleSheetsBackupModal() {
+    const s = getSupply();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop open';
+    backdrop.innerHTML = `
+      <div class="modal" style="max-width:720px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:0.75rem;">
+          <h3 style="margin:0;">📊 Google Sheets Backup (Inventory &amp; Orders)</h3>
+          <button type="button" class="btn btn-sm" id="gsb-close">✕</button>
+        </div>
+
+        <div class="stack" style="gap:0.9rem;">
+          <div style="background:var(--lgds-surface-2); border:1px solid var(--lgds-border); border-radius:10px; padding:0.85rem;">
+            <div class="field">
+              <label for="gsb-url">Google Apps Script Web App URL (Live Backup Sync)</label>
+              <input type="url" id="gsb-url" class="input" value="${esc(s.sheetsWebhookUrl || '')}" placeholder="https://script.google.com/macros/s/.../exec" />
+            </div>
+            <label class="row small" style="cursor:pointer; margin-top:0.55rem;">
+              <input type="checkbox" id="gsb-auto" ${s.sheetsAutoBackup ? 'checked' : ''} />
+              <strong>Auto-backup to Google Sheets whenever an Order or Inventory item is saved</strong>
+            </label>
+            <div class="small muted" id="gsb-last-sync" style="margin-top:0.4rem;">
+              ${s.lastSheetsBackupAt ? `Last backed up: ${esc(s.lastSheetsBackupAt)}` : 'Not synced to a live sheet URL yet.'}
+            </div>
+            <div class="row" style="margin-top:0.7rem;">
+              <button type="button" class="btn btn-primary btn-sm" id="gsb-save-push">☁ Save &amp; Backup Now</button>
+              <a class="btn btn-sm" href="https://sheets.new" target="_blank" rel="noopener noreferrer">🔗 Open Blank Google Sheet</a>
+            </div>
+          </div>
+
+          <details style="background:var(--lgds-surface-2); border:1px solid var(--lgds-border); border-radius:10px; padding:0.75rem;">
+            <summary style="cursor:pointer; font-weight:700; font-size:0.86rem;">⚡ 60-Second Live Google Sheet Setup Instructions</summary>
+            <ol class="small muted" style="margin:0.55rem 0 0.65rem; padding-left:1.25rem; line-height:1.5;">
+              <li>Open your Google Sheet (or click <strong>Open Blank Google Sheet</strong> above).</li>
+              <li>Click <strong>Extensions → Apps Script</strong> and paste the script below.</li>
+              <li>Click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>).</li>
+              <li>Copy the Web App URL and paste it above, then click <strong>Save &amp; Backup Now</strong>. It updates <code>Inventory</code> &amp; <code>Orders</code> tabs automatically!</li>
+            </ol>
+            <pre style="white-space:pre-wrap; font-size:0.76rem; background:var(--lgds-surface); border:1px solid var(--lgds-border); padding:0.6rem; border-radius:8px; margin:0 0 0.5rem;">${esc(APPS_SCRIPT_SNIPPET)}</pre>
+            <button type="button" class="btn btn-sm" id="gsb-copy-script">📋 Copy Apps Script Code</button>
+          </details>
+
+          <div style="border-top:1px solid var(--lgds-border); padding-top:0.75rem;">
+            <div class="small muted" style="font-weight:700; margin-bottom:0.45rem;">Instant CSV Export for Google Sheets (File → Import → Upload)</div>
+            <div class="row">
+              <button type="button" class="btn btn-sm" id="gsb-dl-inv">⬇ Download Inventory CSV (${s.products.length} items)</button>
+              <button type="button" class="btn btn-sm" id="gsb-dl-ord">⬇ Download Orders CSV (${s.orders.length} orders)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    backdrop.querySelector('#gsb-save-push').addEventListener('click', async function () {
+      const urlVal = backdrop.querySelector('#gsb-url').value.trim();
+      const autoVal = backdrop.querySelector('#gsb-auto').checked;
+      updateSupply(function (sup) {
+        sup.sheetsWebhookUrl = urlVal;
+        sup.sheetsAutoBackup = autoVal;
+      });
+      if (urlVal) {
+        const ok = await pushBackupToGoogleSheets(false);
+        if (ok) {
+          backdrop.querySelector('#gsb-last-sync').textContent = `Last backed up: ${getSupply().lastSheetsBackupAt}`;
+        }
+      } else {
+        toast('Google Sheets settings saved.');
+      }
+    });
+
+    backdrop.querySelector('#gsb-copy-script').addEventListener('click', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(APPS_SCRIPT_SNIPPET).then(function () { toast('Apps Script copied!'); });
+    });
+    backdrop.querySelector('#gsb-dl-inv').addEventListener('click', function () {
+      downloadRowsAsCSV(buildSheetsPayload().inventoryRows, `lgds-inventory-sheets-${store.todayISO(0)}.csv`);
+      toast('Inventory CSV downloaded!');
+    });
+    backdrop.querySelector('#gsb-dl-ord').addEventListener('click', function () {
+      downloadRowsAsCSV(buildSheetsPayload().ordersRows, `lgds-orders-sheets-${store.todayISO(0)}.csv`);
+      toast('Orders CSV downloaded!');
+    });
+    backdrop.querySelector('#gsb-close').addEventListener('click', function () { backdrop.remove(); });
+    backdrop.addEventListener('click', function (e) { if (e.target === backdrop) backdrop.remove(); });
+  }
+
   /* ======================== DAILY EMAIL DIGEST MODAL ======================== */
   function openDailyOrderReportModal() {
     const s = getSupply();
@@ -1321,6 +1500,10 @@
     document.getElementById('dash-go-inv-btn').addEventListener('click', function () { switchSubTab('inventory'); });
     document.getElementById('dash-view-reports-btn').addEventListener('click', function () { switchSubTab('reports'); });
     document.getElementById('sup-daily-email-btn').addEventListener('click', openDailyOrderReportModal);
+    ['sup-sheets-backup-btn', 'inv-sheets-backup-btn', 'ord-sheets-backup-btn'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', openGoogleSheetsBackupModal);
+    });
 
     /* Store Locations */
     document.getElementById('sup-loc-form').addEventListener('submit', function (e) {
@@ -1426,6 +1609,7 @@
       closeProdModal();
       clearProductForm();
       renderAll();
+      maybeAutoBackupToSheets();
     });
 
     ['sup-inv-search', 'sup-inv-filter-loc', 'sup-inv-filter-cat'].forEach(function (id) {
@@ -1655,6 +1839,7 @@
       clearOrderForm();
       renderAll();
       switchSubTab('orders');
+      maybeAutoBackupToSheets();
     });
 
     /* Orders Tracking Listeners */
@@ -1807,9 +1992,13 @@
 
     /* Customers & Salesmen */
     document.getElementById('sc-search').addEventListener('input', function () { renderCustomersTab(getSupply()); });
+    if (document.getElementById('sc-filter-type')) {
+      document.getElementById('sc-filter-type').addEventListener('change', function () { renderCustomersTab(getSupply()); });
+    }
     document.getElementById('sc-clear-btn').addEventListener('click', function () {
       document.getElementById('sc-id').value = '';
       document.getElementById('sc-name').value = '';
+      document.getElementById('sc-type').value = 'LLC / Contractor';
       document.getElementById('sc-contact').value = '';
       document.getElementById('sc-phone').value = '';
       document.getElementById('sc-email').value = '';
@@ -1823,6 +2012,7 @@
       const cust = {
         id: id,
         name: document.getElementById('sc-name').value.trim(),
+        clientType: document.getElementById('sc-type').value,
         contact: document.getElementById('sc-contact').value.trim(),
         phone: document.getElementById('sc-phone').value.trim(),
         email: document.getElementById('sc-email').value.trim(),
@@ -1847,6 +2037,7 @@
         if (!c) return;
         document.getElementById('sc-id').value = c.id;
         document.getElementById('sc-name').value = c.name || '';
+        document.getElementById('sc-type').value = c.clientType || 'LLC / Contractor';
         document.getElementById('sc-contact').value = c.contact || '';
         document.getElementById('sc-phone').value = c.phone || '';
         document.getElementById('sc-email').value = c.email || '';

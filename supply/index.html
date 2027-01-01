@@ -468,6 +468,7 @@
             <div class="small" id="lgds-account-email" style="font-weight:700; word-break:break-all;">Owner</div>
           </div>
           <button type="button" class="btn btn-sm" id="lgds-mode-toggle" style="width:100%;">☀️ Switch Light / Dark</button>
+          <button type="button" class="btn btn-sm" id="sup-sheets-backup-btn" style="width:100%;">📊 Google Sheets Backup</button>
           <button type="button" class="btn btn-sm" id="sup-daily-email-btn" style="width:100%;">📧 Daily Order Report</button>
           <button type="button" class="btn btn-sm" id="sup-export-all-csv" style="width:100%;">⬇ Export Sales CSV</button>
           <a class="btn btn-sm" href="../home/index.html" style="width:100%; justify-content:center; text-decoration:none;">← Return to TurfOps Pro</a>
@@ -578,6 +579,7 @@
                 <input type="file" id="sup-csv-import" accept=".csv,text/csv" style="display:none;" />
               </label>
               <button type="button" class="btn btn-sm" id="sup-csv-export">⬇ Export</button>
+              <button type="button" class="btn btn-sm" id="inv-sheets-backup-btn">📊 Google Sheets</button>
               <button type="button" class="btn btn-primary" id="sup-open-add-modal-btn" style="font-weight:800;">Add</button>
             </div>
           </div>
@@ -861,6 +863,7 @@
                 <option value="unpaid">Unpaid / Open</option>
               </select>
               <select id="ord-filter-rep" class="input" style="width:auto;"></select>
+              <button type="button" class="btn btn-sm" id="ord-sheets-backup-btn">📊 Google Sheets</button>
             </div>
           </div>
 
@@ -990,6 +993,17 @@
                   <input type="text" id="sc-name" class="input" placeholder="e.g., GreenScape Landscaping" required />
                 </div>
                 <div class="field">
+                  <label for="sc-type">Client Category / Type</label>
+                  <select id="sc-type" class="input">
+                    <option value="LLC / Contractor">LLC / Contractor</option>
+                    <option value="School">School</option>
+                    <option value="Parks and Rec">Parks and Rec</option>
+                    <option value="Golf Course">Golf Course</option>
+                    <option value="Sports Field">Sports Field</option>
+                    <option value="Residential / Other">Residential / Other</option>
+                  </select>
+                </div>
+                <div class="field">
                   <label for="sc-contact">Contact Person</label>
                   <input type="text" id="sc-contact" class="input" placeholder="e.g., Mark Davis" />
                 </div>
@@ -1028,7 +1042,18 @@
               </div>
             </form>
 
-            <input type="search" id="sc-search" class="input" placeholder="Search customers..." />
+            <div class="row">
+              <input type="search" id="sc-search" class="input" placeholder="Search customers..." style="flex:1;" />
+              <select id="sc-filter-type" class="input" style="width:auto;">
+                <option value="all">All Client Types</option>
+                <option value="LLC / Contractor">LLC / Contractor</option>
+                <option value="School">School</option>
+                <option value="Parks and Rec">Parks and Rec</option>
+                <option value="Golf Course">Golf Course</option>
+                <option value="Sports Field">Sports Field</option>
+                <option value="Residential / Other">Residential / Other</option>
+              </select>
+            </div>
             <div id="sc-list" class="stack"></div>
           </div>
 
@@ -1130,6 +1155,6 @@
   <script defer src="../shared/units.js?v=4"></script>
   <script defer src="../shared/store.js?v=9"></script>
   <script defer src="../shared/auth.js?v=2"></script>
-  <script defer src="../supply/supply.js?v=3"></script>
+  <script defer src="../supply/supply.js?v=4"></script>
 </body>
 </html>
