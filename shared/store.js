@@ -57,6 +57,7 @@
       supply: {
         locations: [{ id: 'loc_main', name: 'Main Warehouse', address: '' }],
         products: [],
+        catalog: [],
         customers: [],
         salesmen: [],
         orders: [],

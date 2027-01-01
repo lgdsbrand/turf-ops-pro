@@ -7,6 +7,7 @@
   const TAB_TITLES = {
     dashboard: '📊 Dashboard',
     inventory: '📦 Inventory',
+    catalog: '📚 Catalog',
     'new-order': '🛒 New Order',
     orders: '🚚 Orders',
     purchasing: '📥 Purchasing',
@@ -17,6 +18,60 @@
   let activeSubTab = 'dashboard';
   let draftOrderLines = [];
   let draftPOLines = [];
+  let selectedCatalogIds = new Set();
+  let tempSpImgData = '';
+  let tempCatImgData = '';
+
+  function isOwnerUser() {
+    if (window.__TURF_IS_OWNER__) return true;
+    try {
+      const cached = JSON.parse(window.sessionStorage.getItem('turfops_whop_verified_v1') || 'null');
+      if (cached && cached.membership && (cached.membership.status === 'owner' || cached.membership.isAdmin)) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function renderImgPreview(boxId, src) {
+    const box = document.getElementById(boxId);
+    if (!box) return;
+    if (src) {
+      box.innerHTML = `<img src="${esc(src)}" alt="Preview" />`;
+    } else {
+      box.innerHTML = '<span class="muted small">No img</span>';
+    }
+  }
+
+  function compressImageFile(file, callback) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const maxDim = 420;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        } catch (err) {
+          callback(String(reader.result || ''));
+        }
+      };
+      img.onerror = function () {
+        toast('Could not read that image file.');
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  }
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -58,6 +113,7 @@
       s.locations = [{ id: 'loc_main', name: 'Main Warehouse', address: '' }];
     }
     if (!Array.isArray(s.products)) s.products = [];
+    if (!Array.isArray(s.catalog)) s.catalog = [];
     if (!Array.isArray(s.customers)) s.customers = [];
     if (!Array.isArray(s.salesmen)) s.salesmen = [];
     if (!Array.isArray(s.orders)) s.orders = [];
@@ -567,6 +623,7 @@
       const marginPct = price > 0 ? (profitUnit / price) * 100 : 0;
       const isLow = inStock <= (Number(p.reorderPoint) || 0);
 
+      const isOwner = isOwnerUser();
       const locBreakdown = s.locations.map(function (loc) {
         const qty = Number((p.stockByLocation || {})[loc.id]) || 0;
         return `<span class="badge ${qty > 0 ? 'badge-blue' : ''}" style="margin:1px;">${esc(loc.name)}: ${qty}</span>`;
@@ -575,8 +632,14 @@
       return `
         <tr>
           <td>
-            <strong>${esc(p.name)}</strong>
-            <div class="small muted">SKU: ${esc(p.sku)}${p.barcode ? ' • UPC: ' + esc(p.barcode) : ''} • ${esc(p.category)}</div>
+            <div class="row" style="gap:0.55rem; align-items:center; flex-wrap:nowrap;">
+              ${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" style="width:40px; height:40px; object-fit:cover; border-radius:8px; border:1px solid var(--lgds-border); flex-shrink:0;" />` : ''}
+              <div>
+                <strong>${esc(p.name)}</strong>
+                <div class="small muted">SKU: ${esc(p.sku)}${p.madeBy ? ' • Made By: ' + esc(p.madeBy) : ''}${p.barcode ? ' • UPC: ' + esc(p.barcode) : ''} • ${esc(p.category)}</div>
+                ${p.description ? `<div class="small muted" style="max-width:290px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(p.description)}</div>` : ''}
+              </div>
+            </div>
           </td>
           <td>${locBreakdown}</td>
           <td class="num"><span class="badge ${inStock <= 0 ? 'badge-red' : (isLow ? 'badge-amber' : 'badge-green')}">${inStock} ${esc(p.unitLabel || '')}</span></td>
@@ -592,15 +655,17 @@
             <div class="small muted">Min: ${p.reorderPoint || 0} • ${esc(p.lastPurchaseDate || 'No PO')}</div>
           </td>
           <td>
-            <div class="row" style="gap:0.25rem;">
+            ${isOwner ? `<div class="row" style="gap:0.25rem;">
               <button type="button" class="btn btn-sm sp-adj-btn" data-id="${esc(p.id)}" title="Adjust Stock">±</button>
               <button type="button" class="btn btn-sm sp-edit-btn" data-id="${esc(p.id)}">Edit</button>
               <button type="button" class="btn btn-sm btn-danger sp-del-btn" data-id="${esc(p.id)}">✕</button>
-            </div>
+            </div>` : '<span class="small muted">Owner only</span>'}
           </td>
         </tr>
       `;
     }).join('');
+    const addInvBtn = document.getElementById('sup-open-add-modal-btn');
+    if (addInvBtn) addInvBtn.style.display = isOwnerUser() ? 'inline-flex' : 'none';
   }
 
   function updateProductMarginPreview() {
@@ -1405,9 +1470,354 @@
     backdrop.addEventListener('click', function (e) { if (e.target === backdrop) backdrop.remove(); });
   }
 
+  /* ======================== CATALOG TAB & SEND MODAL ======================== */
+  function categoryPlaceholderEmoji(cat) {
+    const map = {
+      Pesticides: '🧪',
+      Seed: '🌱',
+      Fertilizer: '🌾',
+      Topsoil: '🪨',
+      Mulch: '🪵',
+      Rock: '🪨',
+      Sand: '🏖️',
+      Compost: '🍂',
+      'Sports Field Supplies': '🏟️',
+      Hydroseeding: '💦',
+      'Accessories & Tools': '🛠️',
+      'Ice Melt / Salt': '❄️'
+    };
+    return map[cat] || '📦';
+  }
+
+  function renderCatalogTab(s) {
+    const isOwner = isOwnerUser();
+    const addBtn = document.getElementById('cat-open-add-btn');
+    const syncBtn = document.getElementById('cat-sync-inv-btn');
+    if (addBtn) addBtn.style.display = isOwner ? 'inline-flex' : 'none';
+    if (syncBtn) syncBtn.style.display = isOwner ? 'inline-flex' : 'none';
+
+    const catF = (document.getElementById('cat-filter-type') && document.getElementById('cat-filter-type').value) || 'all';
+    const q = ((document.getElementById('cat-search') && document.getElementById('cat-search').value) || '').trim().toLowerCase();
+
+    const filtered = (s.catalog || []).filter(function (item) {
+      if (catF !== 'all' && item.category !== catF) return false;
+      if (q && !`${item.name} ${item.madeBy} ${item.category} ${item.sku} ${item.description}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const selBadge = document.getElementById('cat-selected-count');
+    if (selBadge) selBadge.textContent = `${selectedCatalogIds.size} selected`;
+
+    const grid = document.getElementById('cat-grid');
+    if (!grid) return;
+    if (!filtered.length) {
+      grid.innerHTML = `<div class="card empty-state" style="grid-column:1 / -1; text-align:center; padding:2rem;">No products in this catalog view yet.${isOwner ? ' Click <strong>+ Add Product</strong> or <strong>Sync from Inventory</strong> to add items.' : ''}</div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered.map(function (item) {
+      const isChecked = selectedCatalogIds.has(item.id);
+      return `
+        <article class="cat-card ${isChecked ? 'selected' : ''}" data-id="${esc(item.id)}">
+          <div class="cat-card-media">
+            ${item.imageUrl
+              ? `<img src="${esc(item.imageUrl)}" alt="${esc(item.name)}" />`
+              : `<div class="cat-card-placeholder">${categoryPlaceholderEmoji(item.category)}</div>`
+            }
+            <label class="cat-select-pill">
+              <input type="checkbox" class="cat-select-cb" data-id="${esc(item.id)}" ${isChecked ? 'checked' : ''} />
+              <span>Select</span>
+            </label>
+          </div>
+          <div class="cat-card-body">
+            <div class="row" style="justify-content:space-between; align-items:flex-start; gap:0.4rem;">
+              <span class="badge badge-blue">${esc(item.category || 'Other')}</span>
+              ${item.sku ? `<span class="small muted">${esc(item.sku)}</span>` : ''}
+            </div>
+            <h3 style="margin:0.15rem 0 0; font-size:1.05rem;">${esc(item.name)}</h3>
+            <div class="small" style="color:var(--lgds-green); font-weight:700;">Made By: ${esc(item.madeBy || '—')}</div>
+            <div style="font-size:1.1rem; font-weight:800; margin:0.1rem 0;">
+              ${Number(item.price) > 0 ? `${u.money(item.price)} <span class="small muted">/ ${esc(item.unit || 'unit')}</span>` : `<span class="small muted">Call for Quote</span>`}
+            </div>
+            <p class="small muted" style="margin:0; line-height:1.45; flex:1;">${esc(item.description || 'No description added.')}</p>
+            ${isOwner ? `
+              <div class="row" style="justify-content:flex-end; gap:0.35rem; margin-top:0.5rem; padding-top:0.5rem; border-top:1px solid var(--lgds-border);">
+                <button type="button" class="btn btn-sm cat-edit-btn" data-id="${esc(item.id)}">Edit</button>
+                <button type="button" class="btn btn-sm btn-danger cat-del-btn" data-id="${esc(item.id)}">Delete</button>
+              </div>
+            ` : ''}
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function openSendCatalogModal() {
+    const s = getSupply();
+    if (!s.catalog.length) {
+      toast('Add products to the Catalog first (or click Sync from Inventory).');
+      return;
+    }
+
+    const cats = ['Pesticides', 'Seed', 'Fertilizer', 'Topsoil', 'Mulch', 'Rock', 'Sand', 'Compost', 'Sports Field Supplies', 'Hydroseeding', 'Accessories & Tools', 'Ice Melt / Salt', 'Other'];
+    const curFilter = (document.getElementById('cat-filter-type') && document.getElementById('cat-filter-type').value) || 'all';
+    const defaultScope = selectedCatalogIds.size > 0 ? 'specific' : (curFilter !== 'all' ? 'category' : 'full');
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop open';
+    backdrop.innerHTML = `
+      <div class="modal" style="max-width:760px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:0.8rem;">
+          <div>
+            <h3 style="margin:0;">📤 Send Product Catalog to Customer</h3>
+            <div class="small muted">Send the full catalog, a single category, or specific hand-picked products.</div>
+          </div>
+          <button type="button" class="btn btn-sm" id="send-cat-close">✕ Close</button>
+        </div>
+
+        <div class="stack" style="gap:0.85rem;">
+          <div class="form-grid">
+            <div class="field">
+              <label for="send-cat-cust">Select Customer</label>
+              <select id="send-cat-cust" class="input">
+                <option value="">-- Optional / Custom Recipient --</option>
+                ${s.customers.map(function (c) {
+                  return `<option value="${esc(c.id)}">${esc(c.name)}${c.clientType ? ' (' + esc(c.clientType) + ')' : ''}${c.discountPct ? ' • ' + c.discountPct + '% Off' : ''}</option>`;
+                }).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="send-cat-email">Recipient Email</label>
+              <input type="email" id="send-cat-email" class="input" placeholder="customer@company.com" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="send-cat-scope">What to Send</label>
+              <select id="send-cat-scope" class="input">
+                <option value="full" ${defaultScope === 'full' ? 'selected' : ''}>Full Catalog (All Products)</option>
+                <option value="category" ${defaultScope === 'category' ? 'selected' : ''}>Specific Category</option>
+                <option value="specific" ${defaultScope === 'specific' ? 'selected' : ''}>Specific Products (${selectedCatalogIds.size} selected)</option>
+              </select>
+            </div>
+            <div class="field" id="send-cat-cat-wrap" style="display:${defaultScope === 'category' ? 'flex' : 'none'};">
+              <label for="send-cat-category">Choose Category</label>
+              <select id="send-cat-category" class="input">
+                ${cats.map(function (c) {
+                  return `<option value="${esc(c)}" ${curFilter === c ? 'selected' : ''}>${esc(c)}</option>`;
+                }).join('')}
+              </select>
+            </div>
+            <div class="field" style="justify-content:flex-end;">
+              <label class="row small" style="gap:0.45rem; cursor:pointer; font-weight:700; margin-top:1.35rem;">
+                <input type="checkbox" id="send-cat-price" checked />
+                <span>Include Pricing (with Customer Discount)</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="send-cat-specific-wrap" style="display:${defaultScope === 'specific' ? 'block' : 'none'}; background:var(--lgds-surface-2); border:1px solid var(--lgds-border); border-radius:10px; padding:0.75rem; max-height:210px; overflow-y:auto;">
+            <div class="row" style="justify-content:space-between; margin-bottom:0.45rem;">
+              <strong class="small">Pick Specific Products to Include:</strong>
+              <div class="row" style="gap:0.35rem;">
+                <button type="button" class="btn btn-sm" id="send-cat-all-chk">Check All</button>
+                <button type="button" class="btn btn-sm" id="send-cat-none-chk">Uncheck All</button>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:0.35rem;" id="send-cat-chk-grid">
+              ${s.catalog.map(function (item) {
+                const chk = selectedCatalogIds.size === 0 || selectedCatalogIds.has(item.id);
+                return `
+                  <label class="row small" style="gap:0.4rem; padding:0.3rem 0.45rem; background:var(--lgds-surface); border:1px solid var(--lgds-border); border-radius:7px; cursor:pointer;">
+                    <input type="checkbox" class="send-cat-item-cb" value="${esc(item.id)}" ${chk ? 'checked' : ''} />
+                    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(item.name)}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="send-cat-note">Message / Quote Note for Customer (Optional)</label>
+            <textarea id="send-cat-note" class="input" rows="2" placeholder="Thank you for partnering with LGDS Turf &amp; Landscape Supply! Reply with quantities or delivery dates."></textarea>
+          </div>
+
+          <div class="row" style="justify-content:space-between; align-items:center; padding-top:0.35rem; border-top:1px solid var(--lgds-border); flex-wrap:wrap; gap:0.5rem;">
+            <span class="badge badge-green" id="send-cat-count-badge">0 products ready to send</span>
+            <div class="row" style="gap:0.45rem;">
+              <button type="button" class="btn btn-sm" id="send-cat-copy">📋 Copy Text</button>
+              <button type="button" class="btn btn-sm" id="send-cat-print">🖨 Print / Save PDF</button>
+              <button type="button" class="btn btn-primary btn-sm" id="send-cat-email-btn">📧 Email Customer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const custEl = backdrop.querySelector('#send-cat-cust');
+    const emailEl = backdrop.querySelector('#send-cat-email');
+    const scopeEl = backdrop.querySelector('#send-cat-scope');
+    const catWrapEl = backdrop.querySelector('#send-cat-cat-wrap');
+    const catSelEl = backdrop.querySelector('#send-cat-category');
+    const specWrapEl = backdrop.querySelector('#send-cat-specific-wrap');
+    const priceChkEl = backdrop.querySelector('#send-cat-price');
+    const noteEl = backdrop.querySelector('#send-cat-note');
+    const countBadge = backdrop.querySelector('#send-cat-count-badge');
+
+    custEl.addEventListener('change', function () {
+      const cust = s.customers.find(function (c) { return c.id === custEl.value; });
+      if (cust && cust.email) emailEl.value = cust.email;
+    });
+
+    function getSelectedCustomer() {
+      return s.customers.find(function (c) { return c.id === custEl.value; }) || null;
+    }
+
+    function getChosenProducts() {
+      const scope = scopeEl.value;
+      if (scope === 'full') return s.catalog.slice();
+      if (scope === 'category') {
+        return s.catalog.filter(function (i) { return i.category === catSelEl.value; });
+      }
+      const ids = new Set();
+      backdrop.querySelectorAll('.send-cat-item-cb:checked').forEach(function (cb) { ids.add(cb.value); });
+      return s.catalog.filter(function (i) { return ids.has(i.id); });
+    }
+
+    function refreshSummary() {
+      const scope = scopeEl.value;
+      catWrapEl.style.display = scope === 'category' ? 'flex' : 'none';
+      specWrapEl.style.display = scope === 'specific' ? 'block' : 'none';
+      const items = getChosenProducts();
+      countBadge.textContent = `${items.length} product${items.length === 1 ? '' : 's'} ready to send`;
+    }
+
+    scopeEl.addEventListener('change', refreshSummary);
+    catSelEl.addEventListener('change', refreshSummary);
+    backdrop.querySelector('#send-cat-chk-grid').addEventListener('change', refreshSummary);
+    backdrop.querySelector('#send-cat-all-chk').addEventListener('click', function () {
+      backdrop.querySelectorAll('.send-cat-item-cb').forEach(function (cb) { cb.checked = true; });
+      refreshSummary();
+    });
+    backdrop.querySelector('#send-cat-none-chk').addEventListener('click', function () {
+      backdrop.querySelectorAll('.send-cat-item-cb').forEach(function (cb) { cb.checked = false; });
+      refreshSummary();
+    });
+    refreshSummary();
+
+    function formatPriceLine(item, cust, includePrice) {
+      if (!includePrice) return '';
+      const base = Number(item.price) || 0;
+      if (base <= 0) return ' | Call for Quote';
+      const disc = cust ? (Number(cust.discountPct) || 0) : 0;
+      const finalPrice = base * (1 - disc / 100);
+      return disc > 0
+        ? ` | ${u.money(finalPrice)} / ${item.unit || 'unit'} (${disc}% customer pricing; List ${u.money(base)})`
+        : ` | ${u.money(base)} / ${item.unit || 'unit'}`;
+    }
+
+    function buildCatalogText() {
+      const items = getChosenProducts();
+      const cust = getSelectedCustomer();
+      const includePrice = priceChkEl.checked;
+      const note = noteEl.value.trim();
+      const title = scopeEl.value === 'category'
+        ? `LGDS Turf & Landscape Supply — ${catSelEl.value} Catalog`
+        : (scopeEl.value === 'specific' ? 'LGDS Turf & Landscape Supply — Custom Product Quote' : 'LGDS Turf & Landscape Supply — Full Product Catalog');
+
+      const lines = [title];
+      if (cust) lines.push(`Prepared For: ${cust.name}${cust.contact ? ' (' + cust.contact + ')' : ''}`);
+      lines.push(`Date: ${store.todayISO(0)} | Products: ${items.length}`);
+      if (note) lines.push('', note);
+      lines.push('');
+
+      items.forEach(function (item, idx) {
+        lines.push(`${idx + 1}. ${item.name}${item.sku ? ' [' + item.sku + ']' : ''}`);
+        lines.push(`   Category: ${item.category || 'Other'} | Made By: ${item.madeBy || '—'}${formatPriceLine(item, cust, includePrice)}`);
+        if (item.description) lines.push(`   ${item.description}`);
+        lines.push('');
+      });
+      return { title: title, text: lines.join('\n'), items: items, cust: cust, includePrice: includePrice, note: note };
+    }
+
+    backdrop.querySelector('#send-cat-copy').addEventListener('click', function () {
+      const payload = buildCatalogText();
+      if (!payload.items.length) { toast('Select at least 1 product to send.'); return; }
+      if (navigator.clipboard) navigator.clipboard.writeText(payload.text).then(function () { toast('Catalog copied to clipboard!'); });
+    });
+
+    backdrop.querySelector('#send-cat-email-btn').addEventListener('click', function () {
+      const payload = buildCatalogText();
+      if (!payload.items.length) { toast('Select at least 1 product to send.'); return; }
+      const to = emailEl.value.trim();
+      window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(payload.title)}&body=${encodeURIComponent(payload.text)}`;
+    });
+
+    backdrop.querySelector('#send-cat-print').addEventListener('click', function () {
+      const payload = buildCatalogText();
+      if (!payload.items.length) { toast('Select at least 1 product to print.'); return; }
+      const disc = payload.cust ? (Number(payload.cust.discountPct) || 0) : 0;
+      const w = window.open('', '_blank', 'width=940,height=780');
+      if (!w) { toast('Pop-up blocked — allow pop-ups to print Catalog PDF.'); return; }
+      w.document.write(`<!doctype html><html><head><title>${esc(payload.title)}</title>
+        <style>
+          body{font-family:system-ui,-apple-system,sans-serif;padding:28px;color:#0f172a;max-width:960px;margin:0 auto;}
+          .hdr{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #16a34a;padding-bottom:12px;margin-bottom:18px;}
+          .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+          .card{border:1px solid #cbd5e1;border-radius:10px;padding:12px;display:flex;gap:12px;page-break-inside:avoid;}
+          .pic{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:28px;}
+          .cat{display:inline-block;background:#dcfce7;color:#166534;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;}
+          @media print{.no-print{display:none;}}
+        </style></head><body>
+        <div class="hdr">
+          <div>
+            <h1 style="margin:0;color:#15803d;font-size:22px;">LGDS Turf &amp; Landscape Supply</h1>
+            <div style="font-size:14px;font-weight:600;margin-top:3px;">${esc(payload.title)}</div>
+          </div>
+          <div style="text-align:right;font-size:12px;color:#475569;">
+            ${payload.cust ? `<div><strong>Prepared For:</strong> ${esc(payload.cust.name)}</div>` : ''}
+            <div>Date: ${esc(store.todayISO(0))} • ${payload.items.length} Products</div>
+          </div>
+        </div>
+        ${payload.note ? `<p style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:13px;">${esc(payload.note)}</p>` : ''}
+        <div class="grid">
+          ${payload.items.map(function (item) {
+            const base = Number(item.price) || 0;
+            const finalP = base * (1 - disc / 100);
+            return `
+              <div class="card">
+                ${item.imageUrl ? `<img class="pic" src="${esc(item.imageUrl)}" alt="" />` : `<div class="pic">${categoryPlaceholderEmoji(item.category)}</div>`}
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+                    <span class="cat">${esc(item.category || 'Other')}</span>
+                    <span style="font-size:11px;color:#64748b;">${esc(item.sku || '')}</span>
+                  </div>
+                  <h3 style="margin:4px 0 2px;font-size:15px;">${esc(item.name)}</h3>
+                  <div style="font-size:12px;color:#15803d;font-weight:700;">Made By: ${esc(item.madeBy || '—')}</div>
+                  ${payload.includePrice ? `<div style="font-size:14px;font-weight:800;margin:4px 0;">${base > 0 ? `${u.money(finalP)} <span style="font-weight:500;color:#64748b;font-size:12px;">/ ${esc(item.unit || 'unit')}</span>` : 'Call for Quote'}</div>` : ''}
+                  <div style="font-size:12px;color:#334155;line-height:1.4;">${esc(item.description || '')}</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div class="no-print" style="margin-top:18px;text-align:center;">
+          <button onclick="window.print()" style="padding:10px 22px;font-size:14px;font-weight:700;background:#16a34a;color:#fff;border:none;border-radius:8px;cursor:pointer;">🖨 Print / Save as PDF</button>
+        </div>
+        </body></html>`);
+      w.document.close();
+    });
+
+    backdrop.querySelector('#send-cat-close').addEventListener('click', function () { backdrop.remove(); });
+    backdrop.addEventListener('click', function (e) { if (e.target === backdrop) backdrop.remove(); });
+  }
+
   function renderAll() {
     const s = getSupply();
     renderInventoryTab(s);
+    renderCatalogTab(s);
     populateOrderDropdowns(s);
     renderDashboard(s);
     renderDraftOrderLines();
@@ -1550,13 +1960,43 @@
       document.getElementById('sp-id').value = '';
       document.getElementById('sp-sku').value = '';
       document.getElementById('sp-name').value = '';
+      document.getElementById('sp-made-by').value = '';
       document.getElementById('sp-barcode').value = '';
+      document.getElementById('sp-img-file').value = '';
+      document.getElementById('sp-img-url').value = '';
+      document.getElementById('sp-desc').value = '';
+      tempSpImgData = '';
+      renderImgPreview('sp-img-preview', '');
+      document.getElementById('sp-add-to-catalog').checked = true;
       document.getElementById('sp-supplier').value = '';
       document.getElementById('sp-last-purch').value = '';
       document.getElementById('sup-prod-form-title').textContent = '➕ Add Item to Inventory';
       renderInventoryTab(getSupply());
     }
+
+    document.getElementById('sp-img-file').addEventListener('change', function (e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      compressImageFile(f, function (dataUrl) {
+        tempSpImgData = dataUrl;
+        document.getElementById('sp-img-url').value = '';
+        renderImgPreview('sp-img-preview', dataUrl);
+      });
+    });
+    document.getElementById('sp-img-url').addEventListener('input', function () {
+      const val = this.value.trim();
+      if (val) tempSpImgData = '';
+      renderImgPreview('sp-img-preview', val || tempSpImgData);
+    });
+    document.getElementById('sp-img-clear').addEventListener('click', function () {
+      tempSpImgData = '';
+      document.getElementById('sp-img-file').value = '';
+      document.getElementById('sp-img-url').value = '';
+      renderImgPreview('sp-img-preview', '');
+    });
+
     document.getElementById('sup-open-add-modal-btn').addEventListener('click', function () {
+      if (!isOwnerUser()) { toast('Only the owner can add products.'); return; }
       clearProductForm();
       updateProductMarginPreview();
       openProdModal();
@@ -1574,17 +2014,22 @@
 
     document.getElementById('sup-prod-form').addEventListener('submit', function (e) {
       e.preventDefault();
+      if (!isOwnerUser()) { toast('Owner access required to save products.'); return; }
       const id = document.getElementById('sp-id').value;
       const stockMap = {};
       document.querySelectorAll('.sp-loc-qty-input').forEach(function (inp) {
         stockMap[inp.dataset.locId] = Math.max(0, Number(inp.value) || 0);
       });
+      const picUrl = tempSpImgData || document.getElementById('sp-img-url').value.trim();
       const prodObj = {
         id: id || store.uid('sp'),
         sku: document.getElementById('sp-sku').value.trim(),
         name: document.getElementById('sp-name').value.trim(),
+        madeBy: document.getElementById('sp-made-by').value.trim(),
         category: document.getElementById('sp-cat').value,
         barcode: document.getElementById('sp-barcode').value.trim(),
+        imageUrl: picUrl,
+        description: document.getElementById('sp-desc').value.trim(),
         unitCost: Number(document.getElementById('sp-cost').value) || 0,
         landedCost: Number(document.getElementById('sp-landed').value) || 0,
         sellPrice: Number(document.getElementById('sp-price').value) || 0,
@@ -1595,6 +2040,7 @@
         unitLabel: document.getElementById('sp-unit-label').value.trim() || 'units',
         stockByLocation: stockMap
       };
+      const addToCat = document.getElementById('sp-add-to-catalog').checked;
       updateSupply(function (s, d) {
         const idx = s.products.findIndex(function (x) { return x.id === prodObj.id; });
         if (idx >= 0) {
@@ -1603,6 +2049,25 @@
         } else {
           s.products.push(prodObj);
           logAudit(s, d, 'Product Added', prodObj.name, `Initial stock: ${getOnHandForLocation(prodObj, 'all')}`, getOnHandForLocation(prodObj, 'all'));
+        }
+        if (addToCat) {
+          const cIdx = s.catalog.findIndex(function (c) {
+            return c.productId === prodObj.id || (prodObj.sku && c.sku && c.sku === prodObj.sku);
+          });
+          const catEntry = {
+            id: cIdx >= 0 ? s.catalog[cIdx].id : store.uid('cat'),
+            productId: prodObj.id,
+            name: prodObj.name,
+            madeBy: prodObj.madeBy,
+            category: prodObj.category,
+            sku: prodObj.sku,
+            price: prodObj.sellPrice,
+            unit: prodObj.unitLabel,
+            imageUrl: prodObj.imageUrl,
+            description: prodObj.description
+          };
+          if (cIdx >= 0) s.catalog[cIdx] = Object.assign({}, s.catalog[cIdx], catEntry);
+          else s.catalog.unshift(catEntry);
         }
       });
       toast(id ? 'Product updated!' : 'Product added to inventory!');
@@ -1621,6 +2086,10 @@
       const adjBtn = e.target.closest('.sp-adj-btn');
       const editBtn = e.target.closest('.sp-edit-btn');
       const delBtn = e.target.closest('.sp-del-btn');
+      if ((adjBtn || editBtn || delBtn) && !isOwnerUser()) {
+        toast('Owner access required to edit inventory products.');
+        return;
+      }
       const s = getSupply();
       if (adjBtn) {
         const prod = s.products.find(function (p) { return p.id === adjBtn.dataset.id; });
@@ -1645,8 +2114,13 @@
         document.getElementById('sp-id').value = p.id;
         document.getElementById('sp-sku').value = p.sku || '';
         document.getElementById('sp-name').value = p.name || '';
+        document.getElementById('sp-made-by').value = p.madeBy || '';
         document.getElementById('sp-cat').value = p.category || 'Fertilizer';
         document.getElementById('sp-barcode').value = p.barcode || '';
+        tempSpImgData = (p.imageUrl && p.imageUrl.startsWith('data:')) ? p.imageUrl : '';
+        document.getElementById('sp-img-url').value = (p.imageUrl && !p.imageUrl.startsWith('data:')) ? p.imageUrl : '';
+        renderImgPreview('sp-img-preview', p.imageUrl || '');
+        document.getElementById('sp-desc').value = p.description || '';
         document.getElementById('sp-cost').value = p.unitCost || 0;
         document.getElementById('sp-landed').value = p.landedCost || 0;
         document.getElementById('sp-price').value = p.sellPrice || 0;
@@ -2112,5 +2586,201 @@
     }
     document.getElementById('sup-export-all-csv').addEventListener('click', downloadSalesCSV);
     document.getElementById('rep-sup-csv').addEventListener('click', downloadSalesCSV);
+
+    /* ======================== CATALOG EVENT LISTENERS ======================== */
+    function clearCatalogForm() {
+      document.getElementById('cat-id').value = '';
+      document.getElementById('cat-name').value = '';
+      document.getElementById('cat-made-by').value = '';
+      document.getElementById('cat-category').value = 'Pesticides';
+      document.getElementById('cat-sku').value = '';
+      document.getElementById('cat-price').value = '0.00';
+      document.getElementById('cat-unit').value = 'unit';
+      document.getElementById('cat-img-file').value = '';
+      document.getElementById('cat-img-url').value = '';
+      document.getElementById('cat-desc').value = '';
+      tempCatImgData = '';
+      renderImgPreview('cat-img-preview', '');
+      document.getElementById('cat-modal-title').textContent = '➕ Add Catalog Product';
+    }
+    function openCatModal() {
+      const m = document.getElementById('cat-item-modal');
+      if (m) m.classList.add('open');
+    }
+    function closeCatModal() {
+      const m = document.getElementById('cat-item-modal');
+      if (m) m.classList.remove('open');
+    }
+
+    document.getElementById('cat-img-file').addEventListener('change', function (e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      compressImageFile(f, function (dataUrl) {
+        tempCatImgData = dataUrl;
+        document.getElementById('cat-img-url').value = '';
+        renderImgPreview('cat-img-preview', dataUrl);
+      });
+    });
+    document.getElementById('cat-img-url').addEventListener('input', function () {
+      const val = this.value.trim();
+      if (val) tempCatImgData = '';
+      renderImgPreview('cat-img-preview', val || tempCatImgData);
+    });
+    document.getElementById('cat-img-clear').addEventListener('click', function () {
+      tempCatImgData = '';
+      document.getElementById('cat-img-file').value = '';
+      document.getElementById('cat-img-url').value = '';
+      renderImgPreview('cat-img-preview', '');
+    });
+
+    document.getElementById('cat-open-add-btn').addEventListener('click', function () {
+      if (!isOwnerUser()) { toast('Only the owner can add products to the catalog.'); return; }
+      clearCatalogForm();
+      openCatModal();
+    });
+    document.getElementById('cat-modal-close').addEventListener('click', function () {
+      closeCatModal();
+      clearCatalogForm();
+    });
+    document.getElementById('cat-item-modal').addEventListener('click', function (e) {
+      if (e.target === document.getElementById('cat-item-modal')) {
+        closeCatModal();
+        clearCatalogForm();
+      }
+    });
+
+    document.getElementById('cat-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!isOwnerUser()) { toast('Owner access required to add or edit catalog items.'); return; }
+      const id = document.getElementById('cat-id').value;
+      const itemObj = {
+        id: id || store.uid('cat'),
+        name: document.getElementById('cat-name').value.trim(),
+        madeBy: document.getElementById('cat-made-by').value.trim(),
+        category: document.getElementById('cat-category').value,
+        sku: document.getElementById('cat-sku').value.trim(),
+        price: Number(document.getElementById('cat-price').value) || 0,
+        unit: document.getElementById('cat-unit').value.trim() || 'unit',
+        imageUrl: tempCatImgData || document.getElementById('cat-img-url').value.trim(),
+        description: document.getElementById('cat-desc').value.trim()
+      };
+      updateSupply(function (s, d) {
+        const idx = s.catalog.findIndex(function (x) { return x.id === itemObj.id; });
+        if (idx >= 0) {
+          s.catalog[idx] = Object.assign({}, s.catalog[idx], itemObj);
+          logAudit(s, d, 'Catalog Updated', itemObj.name, `Made By: ${itemObj.madeBy}`);
+        } else {
+          s.catalog.unshift(itemObj);
+          logAudit(s, d, 'Catalog Added', itemObj.name, `Made By: ${itemObj.madeBy}`);
+        }
+      });
+      toast(id ? 'Catalog product updated!' : 'Product added to catalog!');
+      closeCatModal();
+      clearCatalogForm();
+      renderCatalogTab(getSupply());
+    });
+
+    document.getElementById('cat-sync-inv-btn').addEventListener('click', function () {
+      if (!isOwnerUser()) { toast('Only the owner can sync products into the catalog.'); return; }
+      let added = 0;
+      let updated = 0;
+      updateSupply(function (s, d) {
+        s.products.forEach(function (p) {
+          const idx = s.catalog.findIndex(function (c) {
+            return c.productId === p.id || (p.sku && c.sku && c.sku === p.sku);
+          });
+          if (idx >= 0) {
+            s.catalog[idx] = Object.assign({}, s.catalog[idx], {
+              productId: p.id,
+              name: p.name,
+              madeBy: p.madeBy || s.catalog[idx].madeBy || '',
+              category: p.category || s.catalog[idx].category || 'Other',
+              sku: p.sku || s.catalog[idx].sku || '',
+              price: p.sellPrice != null ? p.sellPrice : s.catalog[idx].price,
+              unit: p.unitLabel || s.catalog[idx].unit || 'unit',
+              imageUrl: p.imageUrl || s.catalog[idx].imageUrl || '',
+              description: p.description || s.catalog[idx].description || ''
+            });
+            updated += 1;
+          } else {
+            s.catalog.push({
+              id: store.uid('cat'),
+              productId: p.id,
+              name: p.name,
+              madeBy: p.madeBy || '',
+              category: p.category || 'Other',
+              sku: p.sku || '',
+              price: p.sellPrice || 0,
+              unit: p.unitLabel || 'unit',
+              imageUrl: p.imageUrl || '',
+              description: p.description || ''
+            });
+            added += 1;
+          }
+        });
+        logAudit(s, d, 'Catalog Synced', `${added} added, ${updated} updated`, 'Synced from Inventory');
+      });
+      renderCatalogTab(getSupply());
+      toast(`Synced inventory to catalog (${added} new, ${updated} updated)!`);
+    });
+
+    ['cat-filter-type', 'cat-search'].forEach(function (id) {
+      document.getElementById(id).addEventListener('input', function () { renderCatalogTab(getSupply()); });
+      document.getElementById(id).addEventListener('change', function () { renderCatalogTab(getSupply()); });
+    });
+
+    document.getElementById('cat-select-visible-btn').addEventListener('click', function () {
+      document.querySelectorAll('#cat-grid .cat-select-cb').forEach(function (cb) {
+        selectedCatalogIds.add(cb.dataset.id);
+      });
+      renderCatalogTab(getSupply());
+    });
+    document.getElementById('cat-clear-sel-btn').addEventListener('click', function () {
+      selectedCatalogIds.clear();
+      renderCatalogTab(getSupply());
+    });
+    document.getElementById('cat-open-send-btn').addEventListener('click', openSendCatalogModal);
+
+    document.getElementById('cat-grid').addEventListener('change', function (e) {
+      const cb = e.target.closest('.cat-select-cb');
+      if (!cb) return;
+      if (cb.checked) selectedCatalogIds.add(cb.dataset.id);
+      else selectedCatalogIds.delete(cb.dataset.id);
+      renderCatalogTab(getSupply());
+    });
+
+    document.getElementById('cat-grid').addEventListener('click', function (e) {
+      const editBtn = e.target.closest('.cat-edit-btn');
+      const delBtn = e.target.closest('.cat-del-btn');
+      if (!editBtn && !delBtn) return;
+      if (!isOwnerUser()) { toast('Owner access required.'); return; }
+      const s = getSupply();
+      if (editBtn) {
+        const item = s.catalog.find(function (x) { return x.id === editBtn.dataset.id; });
+        if (!item) return;
+        document.getElementById('cat-id').value = item.id;
+        document.getElementById('cat-name').value = item.name || '';
+        document.getElementById('cat-made-by').value = item.madeBy || '';
+        document.getElementById('cat-category').value = item.category || 'Pesticides';
+        document.getElementById('cat-sku').value = item.sku || '';
+        document.getElementById('cat-price').value = Number(item.price) || 0;
+        document.getElementById('cat-unit').value = item.unit || 'unit';
+        tempCatImgData = (item.imageUrl && item.imageUrl.startsWith('data:')) ? item.imageUrl : '';
+        document.getElementById('cat-img-url').value = (item.imageUrl && !item.imageUrl.startsWith('data:')) ? item.imageUrl : '';
+        renderImgPreview('cat-img-preview', item.imageUrl || '');
+        document.getElementById('cat-desc').value = item.description || '';
+        document.getElementById('cat-modal-title').textContent = `Editing: ${item.name}`;
+        openCatModal();
+      } else if (delBtn) {
+        if (!confirm('Remove this item from Catalog?')) return;
+        selectedCatalogIds.delete(delBtn.dataset.id);
+        updateSupply(function (sup, d) {
+          const item = sup.catalog.find(function (x) { return x.id === delBtn.dataset.id; });
+          sup.catalog = sup.catalog.filter(function (x) { return x.id !== delBtn.dataset.id; });
+          if (item) logAudit(sup, d, 'Catalog Deleted', item.name, 'Removed from catalog');
+        });
+        renderCatalogTab(getSupply());
+      }
+    });
   });
 })();
